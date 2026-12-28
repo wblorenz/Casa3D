@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { HOUSE, GRID } from './blueprint.js';
-import { createDarkWoodTexture } from './textures.js';
+import {
+  createDarkWoodTextures,
+  createGraniteTexture,
+  createFabricTextures,
+} from './textures.js';
 
 /**
  * Populates every room with faithful 3D furniture & fixtures matching the floor plan:
@@ -17,22 +21,56 @@ export function buildFurniture() {
   group.name = 'HouseFurniture';
 
   const fy = HOUSE.floorY;
-  const woodTex = createDarkWoodTexture('#8a5d3b');
-  const lightWoodTex = createDarkWoodTexture('#c2996b');
+  const woodDark = createDarkWoodTextures('#8a5d3b', 811);
+  const woodLight = createDarkWoodTextures('#c2996b', 847);
+  const graniteTex = createGraniteTexture('#dbd7cf');
+  const fabricBeige = createFabricTextures('#d9cfc1', 2041);
+  const fabricTaupe = createFabricTextures('#b8a590', 2117);
+  const fabricRug = createFabricTextures('#e3dacb', 2289);
 
-  // Shared materials
-  const matWoodDark = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.52 });
-  const matWoodLight = new THREE.MeshStandardMaterial({ map: lightWoodTex, roughness: 0.55 });
-  const matWhiteCab = new THREE.MeshStandardMaterial({ color: 0xf4f2ed, roughness: 0.42 });
-  const matGranite = new THREE.MeshStandardMaterial({ color: 0xd8d5cf, roughness: 0.25, metalness: 0.08 });
-  const matDarkGranite = new THREE.MeshStandardMaterial({ color: 0x3b3e42, roughness: 0.25, metalness: 0.15 });
-  const matSteel = new THREE.MeshStandardMaterial({ color: 0xcfd4da, roughness: 0.28, metalness: 0.78 });
-  const matChrome = new THREE.MeshStandardMaterial({ color: 0xe6eaef, roughness: 0.18, metalness: 0.92 });
-  const matCeramic = new THREE.MeshStandardMaterial({ color: 0xfafafa, roughness: 0.18 });
-  const matFabricBeige = new THREE.MeshStandardMaterial({ color: 0xd9cfc1, roughness: 0.92 });
-  const matFabricTaupe = new THREE.MeshStandardMaterial({ color: 0xbba995, roughness: 0.9 });
-  const matFabricPillow = new THREE.MeshStandardMaterial({ color: 0xf2ece2, roughness: 0.88 });
-  const matRug = new THREE.MeshStandardMaterial({ color: 0xe3dacb, roughness: 0.96 });
+  // Shared PBR furniture materials
+  const matWoodDark = new THREE.MeshStandardMaterial({
+    map: woodDark.map,
+    normalMap: woodDark.normalMap,
+    normalScale: new THREE.Vector2(0.45, 0.45),
+    roughness: 0.48,
+  });
+  const matWoodLight = new THREE.MeshStandardMaterial({
+    map: woodLight.map,
+    normalMap: woodLight.normalMap,
+    normalScale: new THREE.Vector2(0.4, 0.4),
+    roughness: 0.50,
+  });
+  const matWhiteCab = new THREE.MeshStandardMaterial({ color: 0xf4f2ed, roughness: 0.36, metalness: 0.03 });
+  const matGranite = new THREE.MeshStandardMaterial({ map: graniteTex, roughness: 0.18, metalness: 0.12 });
+  const matDarkGranite = new THREE.MeshStandardMaterial({ color: 0x3b3e42, roughness: 0.22, metalness: 0.16 });
+  const matSteel = new THREE.MeshStandardMaterial({ color: 0xd4d9df, roughness: 0.24, metalness: 0.85 });
+  const matChrome = new THREE.MeshStandardMaterial({ color: 0xeef2f6, roughness: 0.14, metalness: 0.95 });
+  const matCeramic = new THREE.MeshStandardMaterial({ color: 0xfafafa, roughness: 0.14 });
+  const matFabricBeige = new THREE.MeshStandardMaterial({
+    map: fabricBeige.map,
+    normalMap: fabricBeige.normalMap,
+    normalScale: new THREE.Vector2(0.65, 0.65),
+    roughness: 0.92,
+  });
+  const matFabricTaupe = new THREE.MeshStandardMaterial({
+    map: fabricTaupe.map,
+    normalMap: fabricTaupe.normalMap,
+    normalScale: new THREE.Vector2(0.65, 0.65),
+    roughness: 0.90,
+  });
+  const matFabricPillow = new THREE.MeshStandardMaterial({
+    color: 0xf3ede3,
+    normalMap: fabricBeige.normalMap,
+    normalScale: new THREE.Vector2(0.35, 0.35),
+    roughness: 0.88,
+  });
+  const matRug = new THREE.MeshStandardMaterial({
+    map: fabricRug.map,
+    normalMap: fabricRug.normalMap,
+    normalScale: new THREE.Vector2(0.95, 0.95),
+    roughness: 0.96,
+  });
   const matBlack = new THREE.MeshStandardMaterial({ color: 0x1e2126, roughness: 0.45, metalness: 0.25 });
   const matScreen = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.15, metalness: 0.3 });
   const matGlassShower = new THREE.MeshPhysicalMaterial({

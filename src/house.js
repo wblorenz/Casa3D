@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { HOUSE, GRID, ROOMS, WALLS } from './blueprint.js';
 import {
-  createWoodFloorTexture,
-  createCeramicTileTexture,
-  createPaverTexture,
-  createStuccoTexture,
-  createDarkWoodTexture,
+  createWoodFloorTextures,
+  createCeramicTileTextures,
+  createPaverTextures,
+  createStuccoTextures,
+  createDarkWoodTextures,
 } from './textures.js';
 
 /**
@@ -26,41 +26,50 @@ export function buildHouse() {
   const interiorLights = []; // { light, bulbMat, baseIntensity }
   const exteriorLights = []; // { light, bulbMat, baseIntensity }
 
-  // Shared materials
-  const extWallTex = createStuccoTexture('#f1ece2');
-  const intWallTex = createStuccoTexture('#f7f5f0');
-  const woodFloorTex = createWoodFloorTexture();
-  const tileTex = createCeramicTileTexture('#e8e4dc', '#cbc5ba', 4);
-  const bathTileTex = createCeramicTileTexture('#edf0f2', '#cfd6dc', 5);
-  const garagePaverTex = createPaverTexture();
-  const doorWoodTex = createDarkWoodTexture('#8a5a36');
-  const frontDoorTex = createDarkWoodTexture('#6b3f22');
+  // Shared PBR material texture packs
+  const extWallTex = createStuccoTextures('#f1ece2', 552, 0.95);
+  const intWallTex = createStuccoTextures('#f7f5f0', 719, 0.42);
+  const woodFloor = createWoodFloorTextures();
+  const tileFloor = createCeramicTileTextures('#ebe7df', '#c2bbb0', 4, 72);
+  const bathTile = createCeramicTileTextures('#eef1f3', '#c8d0d6', 5, 65);
+  const garagePaver = createPaverTextures();
+  const doorWood = createDarkWoodTextures('#8a5a36', 811);
+  const frontDoorWood = createDarkWoodTextures('#6b3f22', 903);
 
   const extWallMat = new THREE.MeshStandardMaterial({
-    map: extWallTex,
+    map: extWallTex.map,
+    normalMap: extWallTex.normalMap,
+    normalScale: new THREE.Vector2(0.55, 0.55),
     roughness: 0.88,
     metalness: 0.02,
   });
   const intWallMat = new THREE.MeshStandardMaterial({
-    map: intWallTex,
-    roughness: 0.85,
-    metalness: 0.02,
+    map: intWallTex.map,
+    normalMap: intWallTex.normalMap,
+    normalScale: new THREE.Vector2(0.25, 0.25),
+    roughness: 0.86,
+    metalness: 0.01,
   });
   const plinthMat = new THREE.MeshStandardMaterial({ color: 0xb7b1a6, roughness: 0.92 });
   const ceilingMat = new THREE.MeshStandardMaterial({ color: 0xfaf9f6, roughness: 0.9 });
-  const frameMat = new THREE.MeshStandardMaterial({ color: 0x3b3e45, roughness: 0.45, metalness: 0.35 });
-  const whiteFrameMat = new THREE.MeshStandardMaterial({ color: 0xebeae6, roughness: 0.4, metalness: 0.15 });
-  const sillMat = new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.55 });
-  const woodTrimMat = new THREE.MeshStandardMaterial({ map: doorWoodTex, roughness: 0.55 });
-  const handleMat = new THREE.MeshStandardMaterial({ color: 0xd4d8de, roughness: 0.25, metalness: 0.85 });
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x3b3e45, roughness: 0.36, metalness: 0.48 });
+  const whiteFrameMat = new THREE.MeshStandardMaterial({ color: 0xebeae6, roughness: 0.35, metalness: 0.22 });
+  const sillMat = new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.48 });
+  const woodTrimMat = new THREE.MeshStandardMaterial({
+    map: doorWood.map,
+    normalMap: doorWood.normalMap,
+    normalScale: new THREE.Vector2(0.45, 0.45),
+    roughness: 0.52,
+  });
+  const handleMat = new THREE.MeshStandardMaterial({ color: 0xdbe0e6, roughness: 0.2, metalness: 0.9 });
 
   const clearGlassMat = new THREE.MeshPhysicalMaterial({
-    color: 0xd8eef8,
+    color: 0xdcf0fa,
     transparent: true,
-    opacity: 0.32,
-    roughness: 0.08,
-    metalness: 0.05,
-    reflectivity: 0.75,
+    opacity: 0.30,
+    roughness: 0.05,
+    metalness: 0.08,
+    reflectivity: 0.9,
     depthWrite: false,
   });
   const frostedGlassMat = new THREE.MeshPhysicalMaterial({
@@ -98,27 +107,49 @@ export function buildHouse() {
   frontStep.castShadow = true;
   group.add(frontStep);
 
-  // 2. Per-Room Floor Slabs
+  // 2. Per-Room PBR Floor Slabs (clone repeat per room without duplicating canvas memory!)
+  function clonePbrSet(set, rx, ry) {
+    const map = set.map.clone();
+    map.repeat.set(rx, ry);
+    map.needsUpdate = true;
+    const normalMap = set.normalMap.clone();
+    normalMap.repeat.set(rx, ry);
+    normalMap.needsUpdate = true;
+    const roughnessMap = set.roughnessMap.clone();
+    roughnessMap.repeat.set(rx, ry);
+    roughnessMap.needsUpdate = true;
+    return { map, normalMap, roughnessMap };
+  }
+
   for (const room of ROOMS) {
     const w = room.x2 - room.x1;
     const d = room.z2 - room.z1;
     let mat;
     if (room.floor === 'wood') {
-      const tex = woodFloorTex.clone();
-      tex.needsUpdate = true;
-      tex.repeat.set(w / 1.8, d / 2.2);
-      mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, metalness: 0.04 });
+      const pbr = clonePbrSet(woodFloor, w / 1.8, d / 2.2);
+      mat = new THREE.MeshStandardMaterial({
+        ...pbr,
+        normalScale: new THREE.Vector2(0.55, 0.55),
+        roughness: 0.95,
+        metalness: 0.04,
+      });
     } else if (room.floor === 'tile') {
       const isBath = room.id.startsWith('banheiro');
-      const tex = (isBath ? bathTileTex : tileTex).clone();
-      tex.needsUpdate = true;
-      tex.repeat.set(w / 1.4, d / 1.4);
-      mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.38, metalness: 0.05 });
+      const pbr = clonePbrSet(isBath ? bathTile : tileFloor, w / 1.4, d / 1.4);
+      mat = new THREE.MeshStandardMaterial({
+        ...pbr,
+        normalScale: new THREE.Vector2(0.6, 0.6),
+        roughness: 0.92,
+        metalness: 0.06,
+      });
     } else {
-      const tex = garagePaverTex.clone();
-      tex.needsUpdate = true;
-      tex.repeat.set(w / 1.6, d / 1.6);
-      mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.88, metalness: 0.02 });
+      const pbr = clonePbrSet(garagePaver, w / 1.6, d / 1.6);
+      mat = new THREE.MeshStandardMaterial({
+        ...pbr,
+        normalScale: new THREE.Vector2(1.0, 1.0),
+        roughness: 0.96,
+        metalness: 0.02,
+      });
     }
 
     const slab = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat);
@@ -248,9 +279,12 @@ export function buildHouse() {
       pivot.position.set(wall.pos, wallBaseY, hingePos);
     }
 
+    const leafWood = meta.style === 'front' ? frontDoorWood : doorWood;
     const leafMat = new THREE.MeshStandardMaterial({
-      map: meta.style === 'front' ? frontDoorTex : doorWoodTex,
-      roughness: meta.style === 'front' ? 0.45 : 0.52,
+      map: leafWood.map,
+      normalMap: leafWood.normalMap,
+      normalScale: new THREE.Vector2(0.45, 0.45),
+      roughness: meta.style === 'front' ? 0.42 : 0.50,
       metalness: 0.05,
     });
 

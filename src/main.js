@@ -6,6 +6,7 @@ import { buildLandscape } from './landscape.js';
 import { buildTraditionalClayRoof } from './roof.js';
 import { createSolarSystem } from './sky.js';
 import { createNavigationController } from './controls.js';
+import { createArchitecturalEnvMap } from './textures.js';
 
 // =========================================================================
 // 1. Renderer, Scene & Camera Setup
@@ -24,6 +25,10 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 container.appendChild(renderer.domElement);
+
+// Lightweight procedural sky/studio PMREM reflection map (glass, cars, stainless steel, porcelain)
+scene.environment = createArchitecturalEnvMap(renderer);
+scene.environmentIntensity = 0.55;
 
 // =========================================================================
 // 2. Build Architectural World
@@ -219,8 +224,9 @@ function applySolarHour(hour) {
   compassSunDot.setAttribute('cy', sy.toFixed(1));
   compassSunDot.setAttribute('fill', state.elevationDeg > 0 ? '#fbbf24' : '#64748b');
 
-  // Smoothly drive interior & exterior architectural lights at dusk/night
+  // Smoothly drive interior & exterior architectural lights and environment reflections at dusk/night
   const nf = state.nightFactor;
+  scene.environmentIntensity = 0.14 + (1 - nf) * 0.44;
   for (const item of allInteriorLights) {
     // Keep subtle warm fill inside even during cloudy/late afternoon, full warm glow at night
     const level = 0.08 + nf * 0.92;

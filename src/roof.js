@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createClayTileTextures, createDarkWoodTexture } from './textures.js';
+import { createClayTileTextures, createDarkWoodTextures } from './textures.js';
 
 /**
  * Builds a mathematically watertight, traditional Brazilian L-shaped colonial
@@ -16,32 +16,39 @@ export function buildTraditionalClayRoof() {
   const group = new THREE.Group();
   group.name = 'TraditionalClayRoof';
 
-  const { map: tileMap, bumpMap: tileBump } = createClayTileTextures();
-  const woodSoffitTex = createDarkWoodTexture('#8a5a34');
+  const { map: tileMap, normalMap: tileNormal, roughnessMap: tileRough } = createClayTileTextures();
+  const woodSoffit = createDarkWoodTextures('#8a5a34', 821);
 
   const roofTileMat = new THREE.MeshStandardMaterial({
     map: tileMap,
-    bumpMap: tileBump,
-    bumpScale: 0.09,
-    roughness: 0.78,
+    normalMap: tileNormal,
+    normalScale: new THREE.Vector2(1.35, 1.35),
+    roughnessMap: tileRough,
+    roughness: 0.92,
     metalness: 0.04,
     side: THREE.DoubleSide,
   });
 
   const ridgeCapMat = new THREE.MeshStandardMaterial({
-    color: 0xb64f2d,
+    color: 0xb24a28,
+    normalMap: woodSoffit.normalMap,
+    normalScale: new THREE.Vector2(0.18, 0.18),
     roughness: 0.72,
     metalness: 0.04,
   });
 
   const fasciaMat = new THREE.MeshStandardMaterial({
-    map: woodSoffitTex,
-    roughness: 0.65,
+    map: woodSoffit.map,
+    normalMap: woodSoffit.normalMap,
+    normalScale: new THREE.Vector2(0.55, 0.55),
+    roughness: 0.62,
   });
 
   const soffitMat = new THREE.MeshStandardMaterial({
-    map: woodSoffitTex,
-    roughness: 0.72,
+    map: woodSoffit.map,
+    normalMap: woodSoffit.normalMap,
+    normalScale: new THREE.Vector2(0.45, 0.45),
+    roughness: 0.68,
   });
 
   const gutterMat = new THREE.MeshStandardMaterial({

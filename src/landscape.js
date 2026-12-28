@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { LOT, HOUSE, GRID } from './blueprint.js';
 import {
-  createGrassTexture,
-  createCeramicTileTexture,
-  createPaverTexture,
-  createStuccoTexture,
+  createGrassTextures,
+  createCeramicTileTextures,
+  createPaverTextures,
+  createStuccoTextures,
+  createAsphaltTextures,
 } from './textures.js';
 
 /**
@@ -17,10 +18,11 @@ export function buildLandscape() {
   const colliders = [];
   const gardenLights = [];
 
-  const grassTex = createGrassTexture();
-  const patioTex = createCeramicTileTexture('#dfd9cc', '#c2baa9', 3);
-  const drivewayTex = createPaverTexture();
-  const wallTex = createStuccoTexture('#e6e1d7');
+  const grassPbr = createGrassTextures();
+  const patioPbr = createCeramicTileTextures('#e1dbd0', '#bfb6a5', 3, 165);
+  const drivewayPbr = createPaverTextures();
+  const wallPbr = createStuccoTextures('#e7e2d8', 613, 1.0);
+  const asphaltPbr = createAsphaltTextures();
 
   // 1. Wide surrounding ground plane (neighborhood grass/earth so horizon is seamless)
   const outerGround = new THREE.Mesh(
@@ -35,7 +37,12 @@ export function buildLandscape() {
   // Street & Sidewalk in front of lot (Z > 25.0)
   const sidewalk = new THREE.Mesh(
     new THREE.BoxGeometry(64, 0.09, 2.2),
-    new THREE.MeshStandardMaterial({ color: 0xd0cbc2, roughness: 0.9 })
+    new THREE.MeshStandardMaterial({
+      color: 0xd0cbc2,
+      normalMap: wallPbr.normalMap,
+      normalScale: new THREE.Vector2(0.45, 0.45),
+      roughness: 0.9,
+    })
   );
   sidewalk.position.set(6, -0.015, LOT.depth + 1.1);
   sidewalk.receiveShadow = true;
@@ -43,7 +50,12 @@ export function buildLandscape() {
 
   const street = new THREE.Mesh(
     new THREE.PlaneGeometry(120, 9.5),
-    new THREE.MeshStandardMaterial({ color: 0x3b3f46, roughness: 0.94 })
+    new THREE.MeshStandardMaterial({
+      map: asphaltPbr.map,
+      normalMap: asphaltPbr.normalMap,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughness: 0.94,
+    })
   );
   street.rotation.x = -Math.PI / 2;
   street.position.set(6, -0.045, LOT.depth + 6.95);
@@ -62,7 +74,12 @@ export function buildLandscape() {
   // 2. Main Lot Lawn (12m x 25m)
   const lotGrass = new THREE.Mesh(
     new THREE.PlaneGeometry(LOT.width, LOT.depth),
-    new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.94 })
+    new THREE.MeshStandardMaterial({
+      map: grassPbr.map,
+      normalMap: grassPbr.normalMap,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughness: 0.94,
+    })
   );
   lotGrass.rotation.x = -Math.PI / 2;
   lotGrass.position.set(LOT.width / 2, 0.0, LOT.depth / 2);
@@ -73,12 +90,24 @@ export function buildLandscape() {
   function addPatio(x1, z1, x2, z2) {
     const w = x2 - x1;
     const d = z2 - z1;
-    const tex = patioTex.clone();
-    tex.needsUpdate = true;
-    tex.repeat.set(w / 1.5, d / 1.5);
+    const map = patioPbr.map.clone();
+    map.repeat.set(w / 1.5, d / 1.5);
+    map.needsUpdate = true;
+    const normalMap = patioPbr.normalMap.clone();
+    normalMap.repeat.set(w / 1.5, d / 1.5);
+    normalMap.needsUpdate = true;
+    const roughnessMap = patioPbr.roughnessMap.clone();
+    roughnessMap.repeat.set(w / 1.5, d / 1.5);
+    roughnessMap.needsUpdate = true;
     const mesh = new THREE.Mesh(
       new THREE.BoxGeometry(w, 0.045, d),
-      new THREE.MeshStandardMaterial({ map: tex, roughness: 0.72 })
+      new THREE.MeshStandardMaterial({
+        map,
+        normalMap,
+        normalScale: new THREE.Vector2(0.65, 0.65),
+        roughnessMap,
+        roughness: 0.95,
+      })
     );
     mesh.position.set((x1 + x2) / 2, 0.022, (z1 + z2) / 2);
     mesh.receiveShadow = true;
@@ -100,12 +129,24 @@ export function buildLandscape() {
   {
     const w = LOT.width - GRID.xSalaGarWall;
     const d = LOT.depth - GRID.zGarFront + 0.15;
-    const tex = drivewayTex.clone();
-    tex.needsUpdate = true;
-    tex.repeat.set(w / 1.6, d / 1.6);
+    const map = drivewayPbr.map.clone();
+    map.repeat.set(w / 1.6, d / 1.6);
+    map.needsUpdate = true;
+    const normalMap = drivewayPbr.normalMap.clone();
+    normalMap.repeat.set(w / 1.6, d / 1.6);
+    normalMap.needsUpdate = true;
+    const roughnessMap = drivewayPbr.roughnessMap.clone();
+    roughnessMap.repeat.set(w / 1.6, d / 1.6);
+    roughnessMap.needsUpdate = true;
     const drive = new THREE.Mesh(
       new THREE.BoxGeometry(w, 0.05, d),
-      new THREE.MeshStandardMaterial({ map: tex, roughness: 0.88 })
+      new THREE.MeshStandardMaterial({
+        map,
+        normalMap,
+        normalScale: new THREE.Vector2(1.0, 1.0),
+        roughnessMap,
+        roughness: 0.96,
+      })
     );
     drive.position.set(GRID.xSalaGarWall + w / 2, 0.025, GRID.zGarFront + d / 2 - 0.05);
     drive.receiveShadow = true;
@@ -135,7 +176,12 @@ export function buildLandscape() {
   }
 
   // 6. Perimeter Boundary Walls (Muros) + Front Gates
-  const muroMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.9 });
+  const muroMat = new THREE.MeshStandardMaterial({
+    map: wallPbr.map,
+    normalMap: wallPbr.normalMap,
+    normalScale: new THREE.Vector2(0.65, 0.65),
+    roughness: 0.90,
+  });
   const capMat = new THREE.MeshStandardMaterial({ color: 0xa8a39a, roughness: 0.8 });
   const gateMat = new THREE.MeshStandardMaterial({ color: 0x333840, roughness: 0.45, metalness: 0.55 });
   const mh = LOT.wallHeight;
