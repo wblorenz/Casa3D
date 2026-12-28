@@ -51,6 +51,9 @@ const btnModeWalk = document.getElementById('btn-mode-walk');
 const hintOrbit = document.getElementById('hint-orbit');
 const hintWalk = document.getElementById('hint-walk');
 const roomBadge = document.getElementById('room-indicator');
+const touchDpad = document.getElementById('touch-dpad');
+const isTouchDevice = () =>
+  window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 820;
 
 const nav = createNavigationController({
   camera,
@@ -62,6 +65,7 @@ const nav = createNavigationController({
     btnModeWalk.classList.toggle('active', mode === 'walk');
     hintOrbit.classList.toggle('hidden', mode !== 'orbit');
     hintWalk.classList.toggle('hidden', mode !== 'walk');
+    touchDpad.classList.toggle('hidden', !(mode === 'walk' && isTouchDevice()));
     if (mode === 'orbit') {
       roomBadge.textContent = 'Vista Externa (Órbita)';
     }
@@ -69,6 +73,39 @@ const nav = createNavigationController({
   onRoomChange: (roomName) => {
     roomBadge.textContent = roomName;
   },
+});
+
+// Collapsible panels (great for phones so the 3D view gets full screen!)
+function setupCollapse(panelId, btnId) {
+  const panel = document.getElementById(panelId);
+  const btn = document.getElementById(btnId);
+  if (!panel || !btn) return;
+  btn.addEventListener('click', () => {
+    const collapsed = panel.classList.toggle('collapsed');
+    btn.textContent = collapsed ? '+' : '−';
+    btn.blur();
+  });
+}
+setupCollapse('panel-nav', 'btn-collapse-nav');
+setupCollapse('panel-solar', 'btn-collapse-solar');
+
+// Touch D-Pad controls for mobile first-person walking
+document.querySelectorAll('.dpad-btn').forEach((btn) => {
+  const code = btn.dataset.key;
+  const press = (e) => {
+    e.preventDefault();
+    btn.classList.add('pressed');
+    nav.setVirtualKey(code, true);
+  };
+  const release = (e) => {
+    e.preventDefault();
+    btn.classList.remove('pressed');
+    nav.setVirtualKey(code, false);
+  };
+  btn.addEventListener('pointerdown', press);
+  btn.addEventListener('pointerup', release);
+  btn.addEventListener('pointerleave', release);
+  btn.addEventListener('pointercancel', release);
 });
 
 btnModeOrbit.addEventListener('click', () => {

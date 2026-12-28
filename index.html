@@ -8,8 +8,8 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "./node_modules/three/build/three.module.js",
-        "three/addons/": "./node_modules/three/examples/jsm/"
+        "three": "./vendor/three/three.module.js",
+        "three/addons/": "./vendor/three/addons/"
       }
     }
   </script>
@@ -18,14 +18,16 @@
   <div id="canvas-container"></div>
 
   <!-- Top-Left Header & Navigation Modes -->
-  <aside class="hud-panel hud-top-left" aria-label="Controles da Casa">
+  <aside class="hud-panel hud-top-left" id="panel-nav" aria-label="Controles da Casa">
     <div class="brand-row">
       <div>
         <h1>Residência Unifamiliar 3D</h1>
         <p class="subtitle">Planta ~111 m² · Lote 12m × 25m · Telhado Colonial</p>
       </div>
+      <button id="btn-collapse-nav" class="collapse-btn" title="Recolher ou expandir painel" aria-label="Recolher painel">−</button>
     </div>
 
+    <div class="panel-collapsible">
     <div class="mode-switch" role="group" aria-label="Modo de Câmera">
       <button id="btn-mode-orbit" class="mode-btn active" title="Vista externa com órbita (Tecla V)">
         <span>Vista Externa</span>
@@ -59,10 +61,11 @@
         <button class="room-btn" data-room="jardim">Jardim</button>
       </div>
     </div>
+    </div>
   </aside>
 
   <!-- Corner Day/Night Solar Cycle Widget (Top-Right) -->
-  <aside class="hud-panel hud-solar" aria-label="Ciclo Solar Dia e Noite">
+  <aside class="hud-panel hud-solar" id="panel-solar" aria-label="Ciclo Solar Dia e Noite">
     <div class="solar-header">
       <div>
         <span class="section-label">Posição Solar · Ciclo Dia/Noite</span>
@@ -71,19 +74,23 @@
           <span id="solar-period" class="solar-period">Manhã</span>
         </div>
       </div>
-      <div class="compass-box" title="Norte alinhado à planta baixa (-20°)">
-        <svg viewBox="-5 -5 70 70" class="compass-svg" aria-hidden="true">
-          <circle cx="30" cy="30" r="26" fill="rgba(15,23,42,0.55)" stroke="rgba(255,255,255,0.22)" stroke-width="1.5" />
-          <g id="compass-needle-group">
-            <polygon points="30,11 25,30 35,30" fill="#e06d44" />
-            <polygon points="30,49 25,30 35,30" fill="rgba(255,255,255,0.45)" />
-            <text x="30" y="7" text-anchor="middle" fill="#ffd9c8" font-size="9" font-weight="700">N</text>
-          </g>
-          <circle id="compass-sun-dot" cx="46" cy="24" r="4" fill="#fbbf24" stroke="#fff7ed" stroke-width="1" />
-        </svg>
+      <div class="solar-header-right">
+        <div class="compass-box" title="Norte alinhado à planta baixa (-20°)">
+          <svg viewBox="-5 -5 70 70" class="compass-svg" aria-hidden="true">
+            <circle cx="30" cy="30" r="26" fill="rgba(15,23,42,0.55)" stroke="rgba(255,255,255,0.22)" stroke-width="1.5" />
+            <g id="compass-needle-group">
+              <polygon points="30,11 25,30 35,30" fill="#e06d44" />
+              <polygon points="30,49 25,30 35,30" fill="rgba(255,255,255,0.45)" />
+              <text x="30" y="7" text-anchor="middle" fill="#ffd9c8" font-size="9" font-weight="700">N</text>
+            </g>
+            <circle id="compass-sun-dot" cx="46" cy="24" r="4" fill="#fbbf24" stroke="#fff7ed" stroke-width="1" />
+          </svg>
+        </div>
+        <button id="btn-collapse-solar" class="collapse-btn" title="Recolher ou expandir painel solar" aria-label="Recolher painel solar">−</button>
       </div>
     </div>
 
+    <div class="panel-collapsible">
     <div class="slider-wrap">
       <div class="slider-labels">
         <span>00h</span>
@@ -115,7 +122,16 @@
       <button class="preset-btn" data-hour="17.35">Pôr do sol</button>
       <button class="preset-btn" data-hour="21.0">Noite</button>
     </div>
+    </div>
   </aside>
+
+  <!-- Touch D-Pad for Mobile Walk Mode -->
+  <div id="touch-dpad" class="touch-dpad hidden" aria-label="Controles de toque para caminhar">
+    <button class="dpad-btn dpad-up" data-key="KeyW" aria-label="Andar para frente">▲</button>
+    <button class="dpad-btn dpad-left" data-key="KeyA" aria-label="Andar para esquerda">◀</button>
+    <button class="dpad-btn dpad-right" data-key="KeyD" aria-label="Andar para direita">▶</button>
+    <button class="dpad-btn dpad-down" data-key="KeyS" aria-label="Andar para trás">▼</button>
+  </div>
 
   <!-- Bottom-Left Keyboard & Navigation Guide -->
   <div class="hud-panel hud-controls" id="controls-hint">

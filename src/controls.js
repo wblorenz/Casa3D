@@ -99,6 +99,53 @@ export function createNavigationController({ camera, domElement, colliders, door
     }
   });
 
+  // Touch drag look in Walk Mode (lets mobile users look 360° by swiping on screen)
+  let activeTouchId = null;
+  let lastTouchX = 0;
+  let lastTouchY = 0;
+
+  domElement.addEventListener('touchstart', (e) => {
+    if (mode !== 'walk') return;
+    if (activeTouchId === null && e.changedTouches.length > 0) {
+      const t = e.changedTouches[0];
+      activeTouchId = t.identifier;
+      lastTouchX = t.clientX;
+      lastTouchY = t.clientY;
+    }
+  }, { passive: true });
+
+  domElement.addEventListener('touchmove', (e) => {
+    if (mode !== 'walk' || activeTouchId === null) return;
+    for (const t of e.changedTouches) {
+      if (t.identifier === activeTouchId) {
+        const dx = t.clientX - lastTouchX;
+        const dy = t.clientY - lastTouchY;
+        lastTouchX = t.clientX;
+        lastTouchY = t.clientY;
+        const sens = 0.0042;
+        yaw -= dx * sens;
+        pitch = THREE.MathUtils.clamp(pitch - dy * sens, -1.25, 1.25);
+        break;
+      }
+    }
+  }, { passive: true });
+
+  const endTouch = (e) => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === activeTouchId) {
+        activeTouchId = null;
+        break;
+      }
+    }
+  };
+  domElement.addEventListener('touchend', endTouch, { passive: true });
+  domElement.addEventListener('touchcancel', endTouch, { passive: true });
+
+  function setVirtualKey(code, pressed) {
+    if (pressed) keys.add(code);
+    else keys.delete(code);
+  }
+
   document.addEventListener('pointerlockchange', () => {
     isPointerLocked = document.pointerLockElement === domElement;
     const crosshair = document.getElementById('crosshair');
@@ -317,6 +364,7 @@ export function createNavigationController({ camera, domElement, colliders, door
     requestPointerLock,
     cycleDoorsMode,
     getDoorsMode,
+    setVirtualKey,
     orbit,
   };
 }
