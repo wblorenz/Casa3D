@@ -75,19 +75,26 @@ const nav = createNavigationController({
   },
 });
 
-// Collapsible panels (great for phones so the 3D view gets full screen!)
-function setupCollapse(panelId, btnId) {
+// Collapsible panels (on phones, start collapsed so the 3D house gets full screen right away!)
+function setupCollapse(panelId, btnId, startCollapsedOnMobile = false) {
   const panel = document.getElementById(panelId);
   const btn = document.getElementById(btnId);
   if (!panel || !btn) return;
-  btn.addEventListener('click', () => {
-    const collapsed = panel.classList.toggle('collapsed');
+  const setCollapsed = (collapsed) => {
+    panel.classList.toggle('collapsed', collapsed);
     btn.textContent = collapsed ? '+' : '−';
+  };
+  if (startCollapsedOnMobile && window.innerWidth <= 780) {
+    setCollapsed(true);
+  }
+  btn.addEventListener('click', () => {
+    setCollapsed(!panel.classList.contains('collapsed'));
     btn.blur();
   });
+  return setCollapsed;
 }
-setupCollapse('panel-nav', 'btn-collapse-nav');
-setupCollapse('panel-solar', 'btn-collapse-solar');
+const setNavCollapsed = setupCollapse('panel-nav', 'btn-collapse-nav', true);
+setupCollapse('panel-solar', 'btn-collapse-solar', false);
 
 // Touch D-Pad controls for mobile first-person walking
 document.querySelectorAll('.dpad-btn').forEach((btn) => {
@@ -118,10 +125,13 @@ btnModeWalk.addEventListener('click', () => {
 });
 document.getElementById('btn-pointer-lock').addEventListener('click', () => nav.requestPointerLock());
 
-// Quick Room Teleport Buttons
+// Quick Room Teleport Buttons (on mobile, auto-collapse nav menu after picking a room!)
 document.querySelectorAll('.room-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     nav.teleportTo(btn.dataset.room);
+    if (window.innerWidth <= 780 && setNavCollapsed) {
+      setNavCollapsed(true);
+    }
     btn.blur();
   });
 });
@@ -259,6 +269,7 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  touchDpad.classList.toggle('hidden', !(nav.getMode() === 'walk' && isTouchDevice()));
 });
 
 const clock = new THREE.Clock();

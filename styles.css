@@ -20,6 +20,7 @@ body {
   inset: 0;
   width: 100vw;
   height: 100vh;
+  touch-action: none;
 }
 
 #canvas-container canvas {
@@ -485,38 +486,60 @@ body {
 
 @media (max-width: 780px) {
   .hud-top-left {
-    top: 10px;
+    top: max(10px, env(safe-area-inset-top));
     left: 10px;
     width: calc(50vw - 14px);
-    min-width: 168px;
+    min-width: 162px;
     max-width: 230px;
     padding: 9px 11px;
   }
   .hud-top-left h1 {
-    font-size: 13px;
+    font-size: 12.5px;
+    line-height: 1.2;
   }
   .hud-solar {
-    top: 10px;
+    top: max(10px, env(safe-area-inset-top));
     right: 10px;
     width: calc(50vw - 14px);
-    min-width: 168px;
+    min-width: 162px;
     max-width: 235px;
     padding: 9px 11px;
+  }
+  .section-label {
+    font-size: 9.5px;
   }
   .solar-time {
     font-size: 18px;
   }
+  .solar-period {
+    font-size: 10px;
+    padding: 1px 5px;
+  }
   .compass-box {
-    width: 38px;
-    height: 38px;
+    width: 34px;
+    height: 34px;
+  }
+  .solar-presets {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .rooms-grid {
+    max-height: 34vh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
   }
   .hud-controls {
     display: none;
   }
   .hud-room-badge {
-    bottom: 12px;
+    bottom: max(14px, env(safe-area-inset-bottom));
     right: 12px;
-    padding: 6px 11px;
+    padding: 7px 12px;
     font-size: 11.5px;
+  }
+  .touch-dpad {
+    bottom: max(18px, env(safe-area-inset-bottom));
+    left: 14px;
+    width: 132px;
+    height: 132px;
   }
 }
