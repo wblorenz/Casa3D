@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Casa 3D — Simulação Arquitetônica Interativa (~111 m²)</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./node_modules/three/build/three.module.js",
+        "three/addons/": "./node_modules/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- Top-Left Header & Navigation Modes -->
+  <aside class="hud-panel hud-top-left" aria-label="Controles da Casa">
+    <div class="brand-row">
+      <div>
+        <h1>Residência Unifamiliar 3D</h1>
+        <p class="subtitle">Planta ~111 m² · Lote 12m × 25m · Telhado Colonial</p>
+      </div>
+    </div>
+
+    <div class="mode-switch" role="group" aria-label="Modo de Câmera">
+      <button id="btn-mode-orbit" class="mode-btn active" title="Vista externa com órbita (Tecla V)">
+        <span>Vista Externa</span>
+      </button>
+      <button id="btn-mode-walk" class="mode-btn" title="Entrar e caminhar dentro da casa com o teclado (Tecla V)">
+        <span>Caminhar Dentro</span>
+      </button>
+    </div>
+
+    <div class="toggles-row">
+      <button id="btn-toggle-roof" class="chip-btn active" title="Mostrar ou ocultar telhado de telhas de barro (Tecla R)">
+        Telhado: Visível
+      </button>
+      <button id="btn-toggle-doors" class="chip-btn" title="Abrir ou fechar todas as portas (Tecla F)">
+        Portas: Auto
+      </button>
+    </div>
+
+    <div class="rooms-section">
+      <span class="section-label">Ir para ambiente (entra em 1ª pessoa):</span>
+      <div class="rooms-grid" id="rooms-grid">
+        <button class="room-btn" data-room="fachada">Fachada</button>
+        <button class="room-btn" data-room="sala">Sala</button>
+        <button class="room-btn" data-room="cozinha">Cozinha</button>
+        <button class="room-btn" data-room="garagem">Garagem</button>
+        <button class="room-btn" data-room="corredor">Corredor</button>
+        <button class="room-btn" data-room="escritorio">Escritório</button>
+        <button class="room-btn" data-room="quarto">Quarto</button>
+        <button class="room-btn" data-room="banheiro_social">Banh. Social</button>
+        <button class="room-btn" data-room="suite">Suíte</button>
+        <button class="room-btn" data-room="jardim">Jardim</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Corner Day/Night Solar Cycle Widget (Top-Right) -->
+  <aside class="hud-panel hud-solar" aria-label="Ciclo Solar Dia e Noite">
+    <div class="solar-header">
+      <div>
+        <span class="section-label">Posição Solar · Ciclo Dia/Noite</span>
+        <div class="solar-time-row">
+          <span id="solar-time-display" class="solar-time">09:30</span>
+          <span id="solar-period" class="solar-period">Manhã</span>
+        </div>
+      </div>
+      <div class="compass-box" title="Norte alinhado à planta baixa (-20°)">
+        <svg viewBox="-5 -5 70 70" class="compass-svg" aria-hidden="true">
+          <circle cx="30" cy="30" r="26" fill="rgba(15,23,42,0.55)" stroke="rgba(255,255,255,0.22)" stroke-width="1.5" />
+          <g id="compass-needle-group">
+            <polygon points="30,11 25,30 35,30" fill="#e06d44" />
+            <polygon points="30,49 25,30 35,30" fill="rgba(255,255,255,0.45)" />
+            <text x="30" y="7" text-anchor="middle" fill="#ffd9c8" font-size="9" font-weight="700">N</text>
+          </g>
+          <circle id="compass-sun-dot" cx="46" cy="24" r="4" fill="#fbbf24" stroke="#fff7ed" stroke-width="1" />
+        </svg>
+      </div>
+    </div>
+
+    <div class="slider-wrap">
+      <div class="slider-labels">
+        <span>00h</span>
+        <span>06h</span>
+        <span>12h</span>
+        <span>18h</span>
+        <span>24h</span>
+      </div>
+      <input
+        id="solar-slider"
+        type="range"
+        min="0"
+        max="24"
+        step="0.05"
+        value="9.5"
+        aria-label="Hora do dia"
+      />
+    </div>
+
+    <div class="solar-meta">
+      <span id="solar-angles">Elevação: 48° · Azimute: 62°</span>
+      <button id="btn-solar-play" class="play-btn" title="Animar ciclo 24h">▶ Animar</button>
+    </div>
+
+    <div class="solar-presets">
+      <button class="preset-btn" data-hour="6.25">Amanhecer</button>
+      <button class="preset-btn" data-hour="9.5">Manhã</button>
+      <button class="preset-btn" data-hour="12.5">Meio-dia</button>
+      <button class="preset-btn" data-hour="17.35">Pôr do sol</button>
+      <button class="preset-btn" data-hour="21.0">Noite</button>
+    </div>
+  </aside>
+
+  <!-- Bottom-Left Keyboard & Navigation Guide -->
+  <div class="hud-panel hud-controls" id="controls-hint">
+    <div id="hint-orbit" class="hint-body">
+      <strong>Vista Externa:</strong> Arraste para girar · Scroll para zoom · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ou <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> mover · <kbd>V</kbd> Caminhar · <kbd>R</kbd> Telhado
+    </div>
+    <div id="hint-walk" class="hint-body hidden">
+      <strong>Caminhar (1ª Pessoa):</strong> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ou <kbd>↑</kbd><kbd>↓</kbd> andar · <kbd>←</kbd><kbd>→</kbd> ou <kbd>Q</kbd><kbd>E</kbd> ou arrastar mouse para olhar · <kbd>Shift</kbd> correr · <kbd>F</kbd> portas · <kbd>V</kbd> Órbita
+      <button id="btn-pointer-lock" class="lock-btn">Olhar livre (Mouse)</button>
+    </div>
+  </div>
+
+  <!-- Subtle crosshair when pointer-locked in walk mode -->
+  <div id="crosshair" class="hidden" aria-hidden="true"></div>
+
+  <!-- Room indicator pill (bottom-right) -->
+  <div id="room-indicator" class="hud-panel hud-room-badge">Área Externa</div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

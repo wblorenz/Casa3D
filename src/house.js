@@ -1,0 +1,469 @@
+import * as THREE from 'three';
+import { HOUSE, GRID, ROOMS, WALLS } from './blueprint.js';
+import {
+  createWoodFloorTexture,
+  createCeramicTileTexture,
+  createPaverTexture,
+  createStuccoTexture,
+  createDarkWoodTexture,
+} from './textures.js';
+
+/**
+ * Builds the architectural shell of the house:
+ * - Raised concrete plinth & per-room flooring matching the floor plan
+ * - Exterior & interior walls with accurate window/door cutouts
+ * - Windows with frames, sills, mullions, and realistic glass
+ * - Interactive hinged doors (with smooth open/close state)
+ * - Interior ceilings and warm LED ceiling fixtures + exterior wall sconces
+ * - Collision AABB list for smooth keyboard first-person navigation
+ */
+export function buildHouse() {
+  const group = new THREE.Group();
+  group.name = 'HouseStructure';
+
+  const colliders = [];   // { minX, maxX, minZ, maxZ, id }
+  const doors = [];       // { id, pivot, worldPos, closedAngle, openAngle, currentAngle, targetAngle }
+  const interiorLights = []; // { light, bulbMat, baseIntensity }
+  const exteriorLights = []; // { light, bulbMat, baseIntensity }
+
+  // Shared materials
+  const extWallTex = createStuccoTexture('#f1ece2');
+  const intWallTex = createStuccoTexture('#f7f5f0');
+  const woodFloorTex = createWoodFloorTexture();
+  const tileTex = createCeramicTileTexture('#e8e4dc', '#cbc5ba', 4);
+  const bathTileTex = createCeramicTileTexture('#edf0f2', '#cfd6dc', 5);
+  const garagePaverTex = createPaverTexture();
+  const doorWoodTex = createDarkWoodTexture('#8a5a36');
+  const frontDoorTex = createDarkWoodTexture('#6b3f22');
+
+  const extWallMat = new THREE.MeshStandardMaterial({
+    map: extWallTex,
+    roughness: 0.88,
+    metalness: 0.02,
+  });
+  const intWallMat = new THREE.MeshStandardMaterial({
+    map: intWallTex,
+    roughness: 0.85,
+    metalness: 0.02,
+  });
+  const plinthMat = new THREE.MeshStandardMaterial({ color: 0xb7b1a6, roughness: 0.92 });
+  const ceilingMat = new THREE.MeshStandardMaterial({ color: 0xfaf9f6, roughness: 0.9 });
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x3b3e45, roughness: 0.45, metalness: 0.35 });
+  const whiteFrameMat = new THREE.MeshStandardMaterial({ color: 0xebeae6, roughness: 0.4, metalness: 0.15 });
+  const sillMat = new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.55 });
+  const woodTrimMat = new THREE.MeshStandardMaterial({ map: doorWoodTex, roughness: 0.55 });
+  const handleMat = new THREE.MeshStandardMaterial({ color: 0xd4d8de, roughness: 0.25, metalness: 0.85 });
+
+  const clearGlassMat = new THREE.MeshPhysicalMaterial({
+    color: 0xd8eef8,
+    transparent: true,
+    opacity: 0.32,
+    roughness: 0.08,
+    metalness: 0.05,
+    reflectivity: 0.75,
+    depthWrite: false,
+  });
+  const frostedGlassMat = new THREE.MeshPhysicalMaterial({
+    color: 0xe6eff4,
+    transparent: true,
+    opacity: 0.68,
+    roughness: 0.55,
+    metalness: 0.02,
+    depthWrite: false,
+  });
+
+  // 1. Raised Foundation Plinths (prevent gaps under walls and give realistic architectural step)
+  function addPlinth(x1, z1, x2, z2, topY) {
+    const w = x2 - x1;
+    const d = z2 - z1;
+    const h = topY + 0.04;
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), plinthMat);
+    mesh.position.set((x1 + x2) / 2, topY - h / 2 - 0.005, (z1 + z2) / 2);
+    mesh.receiveShadow = true;
+    mesh.castShadow = true;
+    group.add(mesh);
+  }
+  addPlinth(GRID.xCozLeft - 0.08, GRID.zEscrBot - 0.08, GRID.xSalaGarWall + 0.08, GRID.zFrontWall + 0.08, HOUSE.floorY);
+  addPlinth(GRID.xRearLeft - 0.08, GRID.zSuiteTop - 0.08, GRID.xRightWall, GRID.zGarTop + 0.08, HOUSE.floorY);
+  // Bridge plinth under hallway / Sala-to-Corredor transition (closes 16 cm gap)
+  addPlinth(GRID.xSalaGarWall + 0.08, GRID.zEscrBot - 0.08, GRID.xRearLeft - 0.08, GRID.zGarTop + 0.08, HOUSE.floorY);
+  // Foundation curb under right garage wall (closes 8 cm gap between garage floor and house_east wall base)
+  addPlinth(GRID.xRightWall - HOUSE.extWallT, GRID.zGarTop + 0.08, GRID.xRightWall, GRID.zFrontWall, HOUSE.floorY);
+  addPlinth(GRID.xSalaGarWall, GRID.zGarTop, GRID.xRightWall - HOUSE.extWallT, GRID.zGarFront, HOUSE.garageFloorY);
+
+  // Small concrete entrance step outside front door
+  const frontStep = new THREE.Mesh(new THREE.BoxGeometry(1.15, HOUSE.floorY * 0.55, 0.42), plinthMat);
+  frontStep.position.set(4.55, HOUSE.floorY * 0.275, GRID.zFrontWall + 0.24);
+  frontStep.receiveShadow = true;
+  frontStep.castShadow = true;
+  group.add(frontStep);
+
+  // 2. Per-Room Floor Slabs
+  for (const room of ROOMS) {
+    const w = room.x2 - room.x1;
+    const d = room.z2 - room.z1;
+    let mat;
+    if (room.floor === 'wood') {
+      const tex = woodFloorTex.clone();
+      tex.needsUpdate = true;
+      tex.repeat.set(w / 1.8, d / 2.2);
+      mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, metalness: 0.04 });
+    } else if (room.floor === 'tile') {
+      const isBath = room.id.startsWith('banheiro');
+      const tex = (isBath ? bathTileTex : tileTex).clone();
+      tex.needsUpdate = true;
+      tex.repeat.set(w / 1.4, d / 1.4);
+      mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.38, metalness: 0.05 });
+    } else {
+      const tex = garagePaverTex.clone();
+      tex.needsUpdate = true;
+      tex.repeat.set(w / 1.6, d / 1.6);
+      mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.88, metalness: 0.02 });
+    }
+
+    const slab = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat);
+    slab.rotation.x = -Math.PI / 2;
+    slab.position.set((room.x1 + room.x2) / 2, room.y + 0.002, (room.z1 + room.z2) / 2);
+    slab.receiveShadow = true;
+    slab.name = `Floor_${room.id}`;
+    group.add(slab);
+  }
+
+  // 3. Build Walls with Exact Cutouts for Doors & Windows
+  const wallBaseY = HOUSE.floorY;
+  const wallTopY = HOUSE.floorY + HOUSE.wallHeight;
+
+  function addWallBox(x1, y1, z1, x2, y2, z2, mat, addCollider = false, colliderId = '') {
+    const w = Math.abs(x2 - x1);
+    const h = Math.abs(y2 - y1);
+    const d = Math.abs(z2 - z1);
+    if (w < 0.005 || h < 0.005 || d < 0.005) return;
+
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    mesh.position.set((x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+
+    if (addCollider) {
+      colliders.push({
+        minX: Math.min(x1, x2),
+        maxX: Math.max(x1, x2),
+        minZ: Math.min(z1, z2),
+        maxZ: Math.max(z1, z2),
+        id: colliderId,
+      });
+    }
+  }
+
+  function buildWindow(wall, op) {
+    const len = op.to - op.from;
+    const h = op.head - op.sill;
+    const mid = (op.from + op.to) / 2;
+    const yMid = wallBaseY + op.sill + h / 2;
+    const t = wall.thickness;
+    const isH = wall.axis === 'h';
+
+    const winGroup = new THREE.Group();
+    const fMat = op.sliding ? frameMat : whiteFrameMat;
+    const gMat = op.frosted ? frostedGlassMat : clearGlassMat;
+    const frameBar = 0.045;
+    const frameDepth = t + 0.02;
+
+    // Outer frame rails (top, bottom, left, right)
+    const topBar = new THREE.Mesh(new THREE.BoxGeometry(len, frameBar, frameDepth), fMat);
+    topBar.position.set(0, h / 2 - frameBar / 2, 0);
+    const botBar = new THREE.Mesh(new THREE.BoxGeometry(len, frameBar, frameDepth), fMat);
+    botBar.position.set(0, -h / 2 + frameBar / 2, 0);
+    const leftBar = new THREE.Mesh(new THREE.BoxGeometry(frameBar, h, frameDepth), fMat);
+    leftBar.position.set(-len / 2 + frameBar / 2, 0, 0);
+    const rightBar = new THREE.Mesh(new THREE.BoxGeometry(frameBar, h, frameDepth), fMat);
+    rightBar.position.set(len / 2 - frameBar / 2, 0, 0);
+    winGroup.add(topBar, botBar, leftBar, rightBar);
+
+    // Center mullion(s)
+    if (len > 1.05) {
+      const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.035, h - frameBar * 2, frameDepth * 0.7), fMat);
+      winGroup.add(mullion);
+    }
+
+    // Stone sill (peitoril)
+    const sill = new THREE.Mesh(new THREE.BoxGeometry(len + 0.08, 0.035, t + 0.09), sillMat);
+    sill.position.set(0, -h / 2 - 0.012, 0);
+    sill.castShadow = true;
+    sill.receiveShadow = true;
+    winGroup.add(sill);
+
+    // Glass pane
+    const pane = new THREE.Mesh(new THREE.BoxGeometry(len - frameBar * 1.6, h - frameBar * 1.6, 0.016), gMat);
+    winGroup.add(pane);
+
+    if (isH) {
+      winGroup.position.set(mid, yMid, wall.pos);
+    } else {
+      winGroup.position.set(wall.pos, yMid, mid);
+      winGroup.rotation.y = Math.PI / 2;
+    }
+    group.add(winGroup);
+  }
+
+  function buildDoor(wall, op) {
+    const len = op.to - op.from;
+    const h = op.head;
+    const t = wall.thickness;
+    const isH = wall.axis === 'h';
+    const meta = op.doorMeta;
+    const frameW = 0.045;
+    const leafW = len - frameW * 2;
+    const leafH = h - frameW;
+    const leafT = 0.042;
+
+    // Door frame (batente)
+    const frameGroup = new THREE.Group();
+    const topJamb = new THREE.Mesh(new THREE.BoxGeometry(len + 0.02, frameW, t + 0.025), woodTrimMat);
+    topJamb.position.set(0, h - frameW / 2, 0);
+    const leftJamb = new THREE.Mesh(new THREE.BoxGeometry(frameW, h, t + 0.025), woodTrimMat);
+    leftJamb.position.set(-len / 2 + frameW / 2, h / 2, 0);
+    const rightJamb = new THREE.Mesh(new THREE.BoxGeometry(frameW, h, t + 0.025), woodTrimMat);
+    rightJamb.position.set(len / 2 - frameW / 2, h / 2, 0);
+    frameGroup.add(topJamb, leftJamb, rightJamb);
+
+    const mid = (op.from + op.to) / 2;
+    if (isH) {
+      frameGroup.position.set(mid, wallBaseY, wall.pos);
+    } else {
+      frameGroup.position.set(wall.pos, wallBaseY, mid);
+      frameGroup.rotation.y = Math.PI / 2;
+    }
+    group.add(frameGroup);
+
+    // Door leaf pivot at hinge edge
+    const pivot = new THREE.Group();
+    const hingePos = meta.hingeAt === 'from' ? op.from + frameW : op.to - frameW;
+    const leafDir = meta.hingeAt === 'from' ? 1 : -1;
+
+    if (isH) {
+      pivot.position.set(hingePos, wallBaseY, wall.pos);
+    } else {
+      pivot.position.set(wall.pos, wallBaseY, hingePos);
+    }
+
+    const leafMat = new THREE.MeshStandardMaterial({
+      map: meta.style === 'front' ? frontDoorTex : doorWoodTex,
+      roughness: meta.style === 'front' ? 0.45 : 0.52,
+      metalness: 0.05,
+    });
+
+    const leafGeo = isH
+      ? new THREE.BoxGeometry(leafW, leafH, leafT)
+      : new THREE.BoxGeometry(leafT, leafH, leafW);
+    const leaf = new THREE.Mesh(leafGeo, leafMat);
+    if (isH) {
+      leaf.position.set((leafW / 2) * leafDir, leafH / 2, 0);
+    } else {
+      leaf.position.set(0, leafH / 2, (leafW / 2) * leafDir);
+    }
+    leaf.castShadow = true;
+    leaf.receiveShadow = true;
+    pivot.add(leaf);
+
+    // Door handle on both sides
+    const handleOffset = (leafW - 0.11) * leafDir;
+    for (const side of [-1, 1]) {
+      const handle = new THREE.Mesh(
+        isH ? new THREE.BoxGeometry(0.12, 0.024, 0.045) : new THREE.BoxGeometry(0.045, 0.024, 0.12),
+        handleMat
+      );
+      if (isH) {
+        handle.position.set(handleOffset, 1.0, side * 0.038);
+      } else {
+        handle.position.set(side * 0.038, 1.0, handleOffset);
+      }
+      pivot.add(handle);
+    }
+
+    group.add(pivot);
+
+    // Compute natural inward swing direction (85 degrees open) in right-handed +Y coordinates
+    const swingAngle = (Math.PI * 0.47) * meta.swingDir * (isH ? -leafDir : leafDir);
+    doors.push({
+      id: meta.id,
+      pivot,
+      worldPos: new THREE.Vector3(
+        isH ? mid : wall.pos,
+        wallBaseY + 1.0,
+        isH ? wall.pos : mid
+      ),
+      closedAngle: 0,
+      openAngle: swingAngle,
+      currentAngle: 0,
+      targetAngle: 0,
+    });
+  }
+
+  for (const wall of WALLS) {
+    const mat = wall.exterior ? extWallMat : intWallMat;
+    const halfT = wall.thickness / 2;
+    const isH = wall.axis === 'h';
+    const sorted = [...(wall.openings || [])].sort((a, b) => a.from - b.from);
+
+    let cursor = wall.start;
+
+    const addSeg = (a, b, yLow, yHigh, solidForCollider) => {
+      if (b - a < 0.01) return;
+      if (isH) {
+        addWallBox(a, yLow, wall.pos - halfT, b, yHigh, wall.pos + halfT, mat, solidForCollider, wall.id);
+      } else {
+        addWallBox(wall.pos - halfT, yLow, a, wall.pos + halfT, yHigh, b, mat, solidForCollider, wall.id);
+      }
+    };
+
+    for (const op of sorted) {
+      // Solid full-height wall before opening
+      addSeg(cursor, op.from, wallBaseY, wallTopY, true);
+
+      // Header above opening
+      addSeg(op.from, op.to, wallBaseY + op.head, wallTopY, false);
+
+      if (op.type === 'window') {
+        // Sill wall below window (blocks walking through windows!)
+        addSeg(op.from, op.to, wallBaseY, wallBaseY + op.sill, true);
+        buildWindow(wall, op);
+      } else if (op.type === 'door') {
+        buildDoor(wall, op);
+      }
+
+      cursor = op.to;
+    }
+
+    // Remaining wall after last opening
+    addSeg(cursor, wall.end, wallBaseY, wallTopY, true);
+  }
+
+  // 4. Garage Front Architectural Pillars & Overhead Beam (open vehicular bay at Z = 21.50)
+  const beamH = 0.42;
+  // Left garage pillar (extension of sala/garage dividing wall to zGarFront)
+  addWallBox(
+    GRID.xSalaGarWall - 0.11,
+    HOUSE.garageFloorY,
+    GRID.zFrontWall,
+    GRID.xSalaGarWall + 0.11,
+    wallTopY,
+    GRID.zGarFront + 0.05,
+    extWallMat,
+    true,
+    'garage_pillar_left'
+  );
+  // Right garage pillar at right wall (starts cleanly at zFrontWall where house_east ends)
+  addWallBox(
+    GRID.xRightWall - 0.22,
+    HOUSE.garageFloorY,
+    GRID.zFrontWall,
+    GRID.xRightWall,
+    wallTopY,
+    GRID.zGarFront + 0.05,
+    extWallMat,
+    true,
+    'garage_pillar_right'
+  );
+  // Overhead lintel beam spanning the garage opening (strictly between pillars to prevent coplanar z-fighting)
+  addWallBox(
+    GRID.xSalaGarWall + 0.11,
+    wallTopY - beamH,
+    GRID.zGarFront - 0.16,
+    GRID.xRightWall - 0.22,
+    wallTopY,
+    GRID.zGarFront + 0.05,
+    extWallMat,
+    false
+  );
+
+  // 5. Interior Ceiling Slabs (inset cleanly inside exterior walls so top stays strictly below clay roof)
+  const ceilingGroup = new THREE.Group();
+  ceilingGroup.name = 'HouseCeilings';
+
+  function addCeiling(x1, z1, x2, z2) {
+    const w = x2 - x1;
+    const d = z2 - z1;
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(w, 0.04, d), ceilingMat);
+    slab.position.set((x1 + x2) / 2, HOUSE.ceilingY + 0.02, (z1 + z2) / 2);
+    slab.receiveShadow = true;
+    ceilingGroup.add(slab);
+  }
+  const inset = HOUSE.extWallT / 2;
+  addCeiling(GRID.xCozLeft + inset, GRID.zEscrBot + inset, GRID.xRightWall - HOUSE.extWallT, GRID.zFrontWall - inset);
+  addCeiling(GRID.xSalaGarWall + inset, GRID.zFrontWall - inset, GRID.xRightWall - HOUSE.extWallT, GRID.zGarFront - 0.16);
+  addCeiling(GRID.xRearLeft + inset, GRID.zSuiteTop + inset, GRID.xRightWall - HOUSE.extWallT, GRID.zEscrBot + inset);
+  group.add(ceilingGroup);
+
+  // 6. Interior Ceiling Lights (automatically illuminate rooms at dusk & night)
+  const roomLightSpecs = [
+    { x: 2.9,  z: 18.2, intensity: 1.8, dist: 7.0 },  // Cozinha
+    { x: 5.7,  z: 18.2, intensity: 2.2, dist: 8.5 },  // Sala
+    { x: 9.5,  z: 19.0, intensity: 1.8, dist: 7.5 },  // Garagem
+    { x: 11.35, z: 12.2, intensity: 1.2, dist: 6.5 }, // Corredor
+    { x: 9.1,  z: 14.3, intensity: 1.4, dist: 5.5 },  // Escritório
+    { x: 9.1,  z: 11.8, intensity: 1.5, dist: 6.0 },  // Quarto
+    { x: 9.1,  z: 9.55, intensity: 1.1, dist: 4.5 },  // Banheiro Social
+    { x: 9.1,  z: 8.10, intensity: 1.1, dist: 4.5 },  // Banheiro Suíte
+    { x: 9.7,  z: 5.70, intensity: 1.9, dist: 7.5 },  // Suíte
+  ];
+
+  const fixtureTrimMat = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.4 });
+  for (const spec of roomLightSpecs) {
+    const bulbMat = new THREE.MeshStandardMaterial({
+      color: 0xfff8e7,
+      emissive: new THREE.Color(0xffd28a),
+      emissiveIntensity: 0.15,
+      roughness: 0.2,
+    });
+    const trim = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.025, 16), fixtureTrimMat);
+    trim.position.set(spec.x, HOUSE.ceilingY - 0.01, spec.z);
+    const diffuser = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.03, 16), bulbMat);
+    diffuser.position.set(spec.x, HOUSE.ceilingY - 0.016, spec.z);
+    ceilingGroup.add(trim, diffuser);
+
+    const light = new THREE.PointLight(0xffd699, 0, spec.dist, 1.6);
+    light.position.set(spec.x, HOUSE.ceilingY - 0.25, spec.z);
+    group.add(light);
+
+    interiorLights.push({ light, bulbMat, baseIntensity: spec.intensity });
+  }
+
+  // Exterior Facade Wall Sconces (arandelas)
+  const sconceSpecs = [
+    { x: 3.85, y: 2.05, z: GRID.zFrontWall + 0.12 },  // Left of front door
+    { x: 5.18, y: 2.05, z: GRID.zFrontWall + 0.12 },  // Right of front door
+    { x: 7.20, y: 2.10, z: GRID.zGarFront + 0.10 },   // Garage pillar
+    { x: GRID.xRearLeft - 0.12, y: 2.05, z: 12.9 },   // Courtyard walkway
+    { x: GRID.xRearLeft - 0.12, y: 2.05, z: 6.9 },    // Rear walkway
+  ];
+
+  const sconceBodyMat = new THREE.MeshStandardMaterial({ color: 0x262930, roughness: 0.5, metalness: 0.5 });
+  for (const s of sconceSpecs) {
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.24, 0.09), sconceBodyMat);
+    body.position.set(s.x, s.y, s.z);
+    const bulbMat = new THREE.MeshStandardMaterial({
+      color: 0xffefd6,
+      emissive: new THREE.Color(0xffb85c),
+      emissiveIntensity: 0.1,
+    });
+    const glow = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.18, 0.10), bulbMat);
+    glow.position.set(s.x, s.y, s.z);
+    group.add(body, glow);
+
+    const light = new THREE.PointLight(0xffbe6b, 0, 5.5, 1.8);
+    light.position.set(s.x, s.y - 0.15, s.z + 0.18);
+    group.add(light);
+    exteriorLights.push({ light, bulbMat, baseIntensity: 1.25 });
+  }
+
+  return {
+    group,
+    ceilingGroup,
+    colliders,
+    doors,
+    interiorLights,
+    exteriorLights,
+  };
+}

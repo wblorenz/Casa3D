@@ -1,0 +1,263 @@
+import * as THREE from 'three';
+import { HOUSE } from './blueprint.js';
+import { buildHouse } from './house.js';
+import { buildFurniture } from './furniture.js';
+import { buildLandscape } from './landscape.js';
+import { buildTraditionalClayRoof } from './roof.js';
+import { createSolarSystem } from './sky.js';
+import { createNavigationController } from './controls.js';
+
+// =========================================================================
+// 1. Renderer, Scene & Camera Setup
+// =========================================================================
+const container = document.getElementById('canvas-container');
+const scene = new THREE.Scene();
+
+const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.08, 280);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+container.appendChild(renderer.domElement);
+
+// =========================================================================
+// 2. Build Architectural World
+// =========================================================================
+const solar = createSolarSystem(scene);
+const house = buildHouse();
+const furniture = buildFurniture();
+const landscape = buildLandscape();
+const roof = buildTraditionalClayRoof();
+
+scene.add(landscape.group);
+scene.add(house.group);
+scene.add(furniture);
+scene.add(roof);
+
+const allColliders = [...house.colliders, ...landscape.colliders];
+const allInteriorLights = house.interiorLights;
+const allExteriorLights = [...house.exteriorLights, ...landscape.gardenLights];
+
+// =========================================================================
+// 3. Navigation & Controls
+// =========================================================================
+const btnModeOrbit = document.getElementById('btn-mode-orbit');
+const btnModeWalk = document.getElementById('btn-mode-walk');
+const hintOrbit = document.getElementById('hint-orbit');
+const hintWalk = document.getElementById('hint-walk');
+const roomBadge = document.getElementById('room-indicator');
+
+const nav = createNavigationController({
+  camera,
+  domElement: renderer.domElement,
+  colliders: allColliders,
+  doors: house.doors,
+  onModeChange: (mode) => {
+    btnModeOrbit.classList.toggle('active', mode === 'orbit');
+    btnModeWalk.classList.toggle('active', mode === 'walk');
+    hintOrbit.classList.toggle('hidden', mode !== 'orbit');
+    hintWalk.classList.toggle('hidden', mode !== 'walk');
+    if (mode === 'orbit') {
+      roomBadge.textContent = 'Vista Externa (Órbita)';
+    }
+  },
+  onRoomChange: (roomName) => {
+    roomBadge.textContent = roomName;
+  },
+});
+
+btnModeOrbit.addEventListener('click', () => {
+  nav.setMode('orbit');
+  btnModeOrbit.blur();
+});
+btnModeWalk.addEventListener('click', () => {
+  nav.setMode('walk');
+  btnModeWalk.blur();
+});
+document.getElementById('btn-pointer-lock').addEventListener('click', () => nav.requestPointerLock());
+
+// Quick Room Teleport Buttons
+document.querySelectorAll('.room-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    nav.teleportTo(btn.dataset.room);
+    btn.blur();
+  });
+});
+
+// Roof visibility toggle (shows traditional clay roof by default; can hide to inspect floor plan!)
+let roofVisible = true;
+const btnToggleRoof = document.getElementById('btn-toggle-roof');
+
+function setRoofVisible(visible) {
+  roofVisible = visible;
+  roof.visible = visible;
+  house.ceilingGroup.visible = visible;
+  btnToggleRoof.classList.toggle('active', visible);
+  btnToggleRoof.textContent = visible ? 'Telhado: Visível' : 'Telhado: Oculto';
+}
+
+btnToggleRoof.addEventListener('click', () => {
+  setRoofVisible(!roofVisible);
+  btnToggleRoof.blur();
+});
+
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyR') {
+    setRoofVisible(!roofVisible);
+  }
+});
+
+// Doors mode toggle button
+const btnToggleDoors = document.getElementById('btn-toggle-doors');
+function updateDoorsButtonLabel() {
+  const dm = nav.getDoorsMode();
+  const labels = { auto: 'Portas: Auto', open: 'Portas: Abertas', closed: 'Portas: Fechadas' };
+  btnToggleDoors.textContent = labels[dm];
+  btnToggleDoors.classList.toggle('active', dm === 'open');
+}
+btnToggleDoors.addEventListener('click', () => {
+  nav.cycleDoorsMode();
+  updateDoorsButtonLabel();
+  btnToggleDoors.blur();
+});
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyF') {
+    setTimeout(updateDoorsButtonLabel, 0);
+  }
+});
+
+// =========================================================================
+// 4. Day / Night Solar Cycle UI & Lighting Coupling
+// =========================================================================
+const solarSlider = document.getElementById('solar-slider');
+const solarTimeDisplay = document.getElementById('solar-time-display');
+const solarPeriodDisplay = document.getElementById('solar-period');
+const solarAnglesDisplay = document.getElementById('solar-angles');
+const btnSolarPlay = document.getElementById('btn-solar-play');
+const compassNeedleGroup = document.getElementById('compass-needle-group');
+const compassSunDot = document.getElementById('compass-sun-dot');
+
+// Align compass needle to floor plan North (-20°)
+compassNeedleGroup.setAttribute('transform', `rotate(${HOUSE.northAngleDeg}, 30, 30)`);
+
+let solarHour = 9.5; // Default 09:30 crisp morning sun
+let solarPlaying = false;
+
+function formatHour(h) {
+  const norm = ((h % 24) + 24) % 24;
+  const hh = Math.floor(norm);
+  const mm = Math.floor((norm - hh) * 60);
+  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+}
+
+function applySolarHour(hour) {
+  solarHour = ((hour % 24) + 24) % 24;
+  solarSlider.value = solarHour.toFixed(2);
+
+  const state = solar.updateSolarTime(solarHour);
+  solarTimeDisplay.textContent = formatHour(solarHour);
+  solarPeriodDisplay.textContent = state.periodLabel;
+  solarAnglesDisplay.textContent = `Elevação: ${Math.round(state.elevationDeg)}° · Azimute: ${Math.round(state.azimuthDeg)}°`;
+
+  // Update sun dot on mini compass (projected onto horizontal XZ plane)
+  const dotRadius = 21;
+  const sx = 30 + state.sunDir.x * dotRadius;
+  const sy = 30 + state.sunDir.z * dotRadius;
+  compassSunDot.setAttribute('cx', sx.toFixed(1));
+  compassSunDot.setAttribute('cy', sy.toFixed(1));
+  compassSunDot.setAttribute('fill', state.elevationDeg > 0 ? '#fbbf24' : '#64748b');
+
+  // Smoothly drive interior & exterior architectural lights at dusk/night
+  const nf = state.nightFactor;
+  for (const item of allInteriorLights) {
+    // Keep subtle warm fill inside even during cloudy/late afternoon, full warm glow at night
+    const level = 0.08 + nf * 0.92;
+    item.light.intensity = item.baseIntensity * level;
+    item.bulbMat.emissiveIntensity = 0.15 + nf * 1.45;
+  }
+  for (const item of allExteriorLights) {
+    item.light.intensity = item.baseIntensity * nf;
+    item.bulbMat.emissiveIntensity = 0.08 + nf * 1.65;
+  }
+}
+
+solarSlider.addEventListener('input', (e) => {
+  solarPlaying = false;
+  btnSolarPlay.classList.remove('playing');
+  btnSolarPlay.textContent = '▶ Animar';
+  applySolarHour(parseFloat(e.target.value));
+});
+// Blur slider after pointer release so keyboard arrows return to navigation
+solarSlider.addEventListener('change', () => solarSlider.blur());
+
+btnSolarPlay.addEventListener('click', () => {
+  solarPlaying = !solarPlaying;
+  btnSolarPlay.classList.toggle('playing', solarPlaying);
+  btnSolarPlay.textContent = solarPlaying ? '❚❚ Pausar' : '▶ Animar';
+  btnSolarPlay.blur();
+});
+
+document.querySelectorAll('.preset-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    solarPlaying = false;
+    btnSolarPlay.classList.remove('playing');
+    btnSolarPlay.textContent = '▶ Animar';
+    applySolarHour(parseFloat(btn.dataset.hour));
+    btn.blur();
+  });
+});
+
+// Apply initial morning lighting
+applySolarHour(solarHour);
+
+// =========================================================================
+// 5. Resize & Animation Loop
+// =========================================================================
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+const clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = clock.getDelta();
+
+  if (solarPlaying) {
+    applySolarHour(solarHour + dt * 1.35); // Full 24h cycle in ~18 seconds
+  }
+
+  nav.update(dt);
+  renderer.render(scene, camera);
+}
+
+animate();
+
+// Expose clean inspection API for automated QA & debugging
+window.__CASA3D__ = {
+  setSolarHour: applySolarHour,
+  setRoofVisible,
+  teleportTo: nav.teleportTo,
+  setMode: nav.setMode,
+  setOrbitView: (pos, target) => {
+    nav.setMode('orbit', true);
+    camera.position.set(...pos);
+    nav.orbit.target.set(...target);
+    nav.orbit.update();
+  },
+  getState: () => ({
+    mode: nav.getMode(),
+    roofVisible,
+    solarHour,
+    cameraPos: camera.position.toArray(),
+    doorCount: house.doors.length,
+    colliderCount: allColliders.length,
+  }),
+};
