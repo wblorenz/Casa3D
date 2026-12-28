@@ -28,6 +28,7 @@ export function buildTraditionalClayRoof() {
     metalness: 0.04,
     side: THREE.DoubleSide,
   });
+  roofTileMat.userData.classicRoughness = 0.82;
 
   const ridgeCapMat = new THREE.MeshStandardMaterial({
     color: 0xb24a28,

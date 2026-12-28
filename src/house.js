@@ -133,6 +133,7 @@ export function buildHouse() {
         roughness: 0.95,
         metalness: 0.04,
       });
+      mat.userData.classicRoughness = 0.58;
     } else if (room.floor === 'tile') {
       const isBath = room.id.startsWith('banheiro');
       const pbr = clonePbrSet(isBath ? bathTile : tileFloor, w / 1.4, d / 1.4);
@@ -142,6 +143,7 @@ export function buildHouse() {
         roughness: 0.92,
         metalness: 0.06,
       });
+      mat.userData.classicRoughness = 0.42;
     } else {
       const pbr = clonePbrSet(garagePaver, w / 1.6, d / 1.6);
       mat = new THREE.MeshStandardMaterial({
@@ -150,6 +152,7 @@ export function buildHouse() {
         roughness: 0.96,
         metalness: 0.02,
       });
+      mat.userData.classicRoughness = 0.90;
     }
 
     const slab = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat);

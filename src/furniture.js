@@ -43,6 +43,7 @@ export function buildFurniture() {
   });
   const matWhiteCab = new THREE.MeshStandardMaterial({ color: 0xf4f2ed, roughness: 0.36, metalness: 0.03 });
   const matGranite = new THREE.MeshStandardMaterial({ map: graniteTex, roughness: 0.18, metalness: 0.12 });
+  matGranite.userData = { classicColorOnly: true, classicColor: 0xd8d5cf, classicRoughness: 0.28 };
   const matDarkGranite = new THREE.MeshStandardMaterial({ color: 0x3b3e42, roughness: 0.22, metalness: 0.16 });
   const matSteel = new THREE.MeshStandardMaterial({ color: 0xd4d9df, roughness: 0.24, metalness: 0.85 });
   const matChrome = new THREE.MeshStandardMaterial({ color: 0xeef2f6, roughness: 0.14, metalness: 0.95 });
@@ -53,12 +54,14 @@ export function buildFurniture() {
     normalScale: new THREE.Vector2(0.65, 0.65),
     roughness: 0.92,
   });
+  matFabricBeige.userData = { classicColorOnly: true, classicColor: 0xd9cfc1 };
   const matFabricTaupe = new THREE.MeshStandardMaterial({
     map: fabricTaupe.map,
     normalMap: fabricTaupe.normalMap,
     normalScale: new THREE.Vector2(0.65, 0.65),
     roughness: 0.90,
   });
+  matFabricTaupe.userData = { classicColorOnly: true, classicColor: 0xbba995 };
   const matFabricPillow = new THREE.MeshStandardMaterial({
     color: 0xf3ede3,
     normalMap: fabricBeige.normalMap,
@@ -71,6 +74,7 @@ export function buildFurniture() {
     normalScale: new THREE.Vector2(0.95, 0.95),
     roughness: 0.96,
   });
+  matRug.userData = { classicColorOnly: true, classicColor: 0xe3dacb };
   const matBlack = new THREE.MeshStandardMaterial({ color: 0x1e2126, roughness: 0.45, metalness: 0.25 });
   const matScreen = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.15, metalness: 0.3 });
   const matGlassShower = new THREE.MeshPhysicalMaterial({

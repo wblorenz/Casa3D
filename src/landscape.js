@@ -48,15 +48,14 @@ export function buildLandscape() {
   sidewalk.receiveShadow = true;
   group.add(sidewalk);
 
-  const street = new THREE.Mesh(
-    new THREE.PlaneGeometry(120, 9.5),
-    new THREE.MeshStandardMaterial({
-      map: asphaltPbr.map,
-      normalMap: asphaltPbr.normalMap,
-      normalScale: new THREE.Vector2(0.85, 0.85),
-      roughness: 0.94,
-    })
-  );
+  const streetMat = new THREE.MeshStandardMaterial({
+    map: asphaltPbr.map,
+    normalMap: asphaltPbr.normalMap,
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    roughness: 0.94,
+  });
+  streetMat.userData = { classicColorOnly: true, classicColor: 0x3b3f46 };
+  const street = new THREE.Mesh(new THREE.PlaneGeometry(120, 9.5), streetMat);
   street.rotation.x = -Math.PI / 2;
   street.position.set(6, -0.045, LOT.depth + 6.95);
   street.receiveShadow = true;
@@ -99,16 +98,15 @@ export function buildLandscape() {
     const roughnessMap = patioPbr.roughnessMap.clone();
     roughnessMap.repeat.set(w / 1.5, d / 1.5);
     roughnessMap.needsUpdate = true;
-    const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(w, 0.045, d),
-      new THREE.MeshStandardMaterial({
-        map,
-        normalMap,
-        normalScale: new THREE.Vector2(0.65, 0.65),
-        roughnessMap,
-        roughness: 0.95,
-      })
-    );
+    const patioMat = new THREE.MeshStandardMaterial({
+      map,
+      normalMap,
+      normalScale: new THREE.Vector2(0.65, 0.65),
+      roughnessMap,
+      roughness: 0.95,
+    });
+    patioMat.userData.classicRoughness = 0.72;
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, 0.045, d), patioMat);
     mesh.position.set((x1 + x2) / 2, 0.022, (z1 + z2) / 2);
     mesh.receiveShadow = true;
     group.add(mesh);
@@ -138,16 +136,15 @@ export function buildLandscape() {
     const roughnessMap = drivewayPbr.roughnessMap.clone();
     roughnessMap.repeat.set(w / 1.6, d / 1.6);
     roughnessMap.needsUpdate = true;
-    const drive = new THREE.Mesh(
-      new THREE.BoxGeometry(w, 0.05, d),
-      new THREE.MeshStandardMaterial({
-        map,
-        normalMap,
-        normalScale: new THREE.Vector2(1.0, 1.0),
-        roughnessMap,
-        roughness: 0.96,
-      })
-    );
+    const driveMat = new THREE.MeshStandardMaterial({
+      map,
+      normalMap,
+      normalScale: new THREE.Vector2(1.0, 1.0),
+      roughnessMap,
+      roughness: 0.96,
+    });
+    driveMat.userData.classicRoughness = 0.88;
+    const drive = new THREE.Mesh(new THREE.BoxGeometry(w, 0.05, d), driveMat);
     drive.position.set(GRID.xSalaGarWall + w / 2, 0.025, GRID.zGarFront + d / 2 - 0.05);
     drive.receiveShadow = true;
     group.add(drive);

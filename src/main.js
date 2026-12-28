@@ -27,7 +27,8 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 container.appendChild(renderer.domElement);
 
 // Lightweight procedural sky/studio PMREM reflection map (glass, cars, stainless steel, porcelain)
-scene.environment = createArchitecturalEnvMap(renderer);
+const pbrEnvMap = createArchitecturalEnvMap(renderer);
+scene.environment = pbrEnvMap;
 scene.environmentIntensity = 0.55;
 
 // =========================================================================
@@ -164,6 +165,83 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
+// =========================================================================
+// 3B. Graphics Quality Switcher (PBR New vs Classic Old — instant toggle!)
+// =========================================================================
+const trackedMaterials = new Set();
+scene.traverse((obj) => {
+  if (!obj.isMesh || !obj.material) return;
+  const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+  for (const m of mats) {
+    if (!m.isMeshStandardMaterial && !m.isMeshPhysicalMaterial) continue;
+    if (trackedMaterials.has(m)) continue;
+    trackedMaterials.add(m);
+    m.userData._pbr = {
+      map: m.map,
+      color: m.color.clone(),
+      normalMap: m.normalMap,
+      roughnessMap: m.roughnessMap,
+      roughness: m.roughness,
+      metalness: m.metalness,
+    };
+  }
+});
+
+let graphicsMode = 'pbr'; // 'pbr' | 'classic'
+const btnToggleGraphics = document.getElementById('btn-toggle-graphics');
+
+function setGraphicsMode(nextMode) {
+  graphicsMode = nextMode === 'classic' ? 'classic' : 'pbr';
+  const isPbr = graphicsMode === 'pbr';
+
+  scene.environment = isPbr ? pbrEnvMap : null;
+
+  for (const m of trackedMaterials) {
+    const pbr = m.userData._pbr;
+    if (!pbr) continue;
+    if (isPbr) {
+      m.map = pbr.map;
+      m.color.copy(pbr.color);
+      m.normalMap = pbr.normalMap;
+      m.roughnessMap = pbr.roughnessMap;
+      m.roughness = pbr.roughness;
+      m.metalness = pbr.metalness;
+    } else {
+      m.normalMap = null;
+      m.roughnessMap = null;
+      if (m.userData.classicColorOnly) {
+        m.map = null;
+        if (m.userData.classicColor !== undefined) {
+          m.color.setHex(m.userData.classicColor);
+        }
+      }
+      if (m.userData.classicRoughness !== undefined) {
+        m.roughness = m.userData.classicRoughness;
+      }
+    }
+    m.needsUpdate = true;
+  }
+
+  if (btnToggleGraphics) {
+    btnToggleGraphics.classList.toggle('active', isPbr);
+    btnToggleGraphics.textContent = isPbr ? 'Gráficos: PBR (Novo)' : 'Gráficos: Clássico';
+  }
+}
+
+if (btnToggleGraphics) {
+  btnToggleGraphics.addEventListener('click', () => {
+    setGraphicsMode(graphicsMode === 'pbr' ? 'classic' : 'pbr');
+    btnToggleGraphics.blur();
+  });
+}
+
+window.addEventListener('keydown', (e) => {
+  if (document.activeElement?.tagName === 'INPUT') return;
+  if (e.code === 'KeyG') {
+    setGraphicsMode(graphicsMode === 'pbr' ? 'classic' : 'pbr');
+  }
+});
+
 // Doors mode toggle button
 const btnToggleDoors = document.getElementById('btn-toggle-doors');
 function updateDoorsButtonLabel() {
@@ -226,7 +304,9 @@ function applySolarHour(hour) {
 
   // Smoothly drive interior & exterior architectural lights and environment reflections at dusk/night
   const nf = state.nightFactor;
-  scene.environmentIntensity = 0.14 + (1 - nf) * 0.44;
+  if (graphicsMode === 'pbr') {
+    scene.environmentIntensity = 0.14 + (1 - nf) * 0.44;
+  }
   for (const item of allInteriorLights) {
     // Keep subtle warm fill inside even during cloudy/late afternoon, full warm glow at night
     const level = 0.08 + nf * 0.92;
@@ -298,6 +378,7 @@ animate();
 window.__CASA3D__ = {
   setSolarHour: applySolarHour,
   setRoofVisible,
+  setGraphicsMode,
   teleportTo: nav.teleportTo,
   setMode: nav.setMode,
   setOrbitView: (pos, target) => {
@@ -309,6 +390,7 @@ window.__CASA3D__ = {
   getState: () => ({
     mode: nav.getMode(),
     roofVisible,
+    graphicsMode,
     solarHour,
     cameraPos: camera.position.toArray(),
     doorCount: house.doors.length,
