@@ -4,7 +4,7 @@ Simulação 3D interativa construída em HTML5 + Three.js a partir da planta bai
 
 ## Recursos
 - **Telhado colonial de telhas de barro** em L (6 águas, cumeeiras, espigões, forro de madeira, caibros e calhas), com botão para mostrar/ocultar (`R`).
-- **Ciclo Dia/Noite & Posições Solares** alinhado ao Norte da planta (`-20°`, Hemisfério Sul), com slider `00h–24h`, animação automática, bússola solar e iluminação noturna interna/externa automática.
+- **Ciclo Dia/Noite & Posições Solares** alinhado ao Norte do terreno (à esquerda da casa, paralelo à rua / `-90°`, Hemisfério Sul), com slider `00h–24h`, animação automática, bússola solar e iluminação noturna interna/externa automática.
 - **Navegação por teclado e toque**:
   - **Vista Externa (Órbita)**: arraste para girar, pinça/scroll para zoom, `WASD`/setas para deslocar.
   - **Caminhar Dentro (1ª Pessoa)**: `WASD` / `↑↓` para andar, `←→` / `QE` ou arrastar mouse/dedo para olhar, `Shift` para correr, `F` para portas, `V` para alternar modo.

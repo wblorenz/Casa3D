@@ -2,12 +2,12 @@ import * as THREE from 'three';
 import { HOUSE } from './blueprint.js';
 
 /**
- * Physically-inspired Day/Night Solar Cycle Simulator aligned with the floor plan's
- * North arrow (NORTH_ANGLE_DEG = -20°, pointing up-left on the floor plan).
+ * Physically-inspired Day/Night Solar Cycle Simulator aligned with the lot's
+ * North orientation (NORTH_ANGLE_DEG = -90°, pointing left / -X, parallel to the street).
  *
  * Uses Southern Hemisphere (Brazil, lat = -23.5°) solar geometry:
- * - Sun rises in the East (~06:00), arcs across the NORTHERN sky at noon (~12:00),
- *   and sets in the West (~18:00).
+ * - Sun rises in the East (~06:00, rear/-Z), arcs across the NORTHERN sky at noon (~12:00, left/-X),
+ *   and sets in the West (~18:00, front street/+Z).
  * - Smooth atmospheric sky dome shader (day, golden hour, twilight, starry night)
  * - Visible glowing Sun disc & Moon disc
  * - Crisp real-time PCF shadows across the house, clay roof, and garden
@@ -17,7 +17,7 @@ export function createSolarSystem(scene) {
   group.name = 'SolarSkySystem';
   scene.add(group);
 
-  // Align world axes with Floor Plan North arrow (-20° from -Z)
+  // Align world axes with lot North (-90° from -Z => North = -X, East = -Z)
   const northRad = THREE.MathUtils.degToRad(HOUSE.northAngleDeg);
   const northVec = new THREE.Vector3(Math.sin(northRad), 0, -Math.cos(northRad)).normalize();
   const eastVec = new THREE.Vector3(Math.cos(northRad), 0, Math.sin(northRad)).normalize();

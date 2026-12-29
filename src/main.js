@@ -270,10 +270,18 @@ const solarPeriodDisplay = document.getElementById('solar-period');
 const solarAnglesDisplay = document.getElementById('solar-angles');
 const btnSolarPlay = document.getElementById('btn-solar-play');
 const compassNeedleGroup = document.getElementById('compass-needle-group');
+const compassNorthLabel = document.getElementById('compass-north-label');
 const compassSunDot = document.getElementById('compass-sun-dot');
 
-// Align compass needle to floor plan North (-20°)
+// Align compass needle & upright "N" label to lot North (-90° = left, parallel to street)
 compassNeedleGroup.setAttribute('transform', `rotate(${HOUSE.northAngleDeg}, 30, 30)`);
+if (compassNorthLabel) {
+  const nRad = THREE.MathUtils.degToRad(HOUSE.northAngleDeg);
+  const lx = 30 + Math.sin(nRad) * 28.5;
+  const ly = 30 - Math.cos(nRad) * 28.5 + 3.2;
+  compassNorthLabel.setAttribute('x', lx.toFixed(1));
+  compassNorthLabel.setAttribute('y', ly.toFixed(1));
+}
 
 let solarHour = 9.5; // Default 09:30 crisp morning sun
 let solarPlaying = false;

@@ -7,7 +7,11 @@
  *   -Z = Top on floor plan (Back garden / Suíte, North-ish)
  *   +Y = Up
  *
- * North Arrow on floor plan: ~20° counter-clockwise from -Z (top-left).
+ * North orientation: -90° from -Z (pointing left / -X, parallel to the street).
+ *   - North = Left side (-X, courtyard / side garden & bedroom windows)
+ *   - East  = Rear (-Z, sunrise behind Suíte)
+ *   - South = Right side (+X, garage / right boundary wall)
+ *   - West  = Front (+Z, sunset on street facade)
  * Lot width: 12.00 m (X: 0 -> 12.00)
  * Modeled lot depth: 25.00 m (Z: 0 -> 25.00)
  * Total built area:
@@ -31,7 +35,7 @@ export const HOUSE = {
   extWallT: 0.16,
   intWallT: 0.14,
   doorHeight: 2.12,
-  northAngleDeg: -20, // North points 20° left of -Z (matching floor plan North arrow)
+  northAngleDeg: -90, // North points left (-X), parallel to the street
 };
 
 // Key architectural X and Z gridlines (centerlines / outer references)
