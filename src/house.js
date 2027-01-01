@@ -241,7 +241,130 @@ export function buildHouse() {
     group.add(winGroup);
   }
 
+  function buildSlidingGlassDoor(wall, op) {
+    const len = op.to - op.from;
+    const h = op.head;
+    const t = wall.thickness;
+    const isH = wall.axis === 'h';
+    const meta = op.doorMeta;
+    const mid = (op.from + op.to) / 2;
+    const frameW = 0.045;
+    const innerW = len - frameW * 2;
+    const leafW = innerW * 0.52; // Slight overlap in the middle like real 2-track sliding doors
+    const leafH = h - frameW * 1.5;
+    const stileW = 0.045;
+    const slideDir = meta.slideDir || -1; // -1: right leaf slides left over fixed left leaf
+
+    // Outer aluminum frame + dual track + stone threshold (soleira)
+    const frameGroup = new THREE.Group();
+    const topTrack = new THREE.Mesh(new THREE.BoxGeometry(len + 0.02, frameW, t + 0.025), frameMat);
+    topTrack.position.set(0, h - frameW / 2, 0);
+    const botTrack = new THREE.Mesh(new THREE.BoxGeometry(len + 0.02, 0.024, t + 0.025), frameMat);
+    botTrack.position.set(0, 0.012, 0);
+    const leftJamb = new THREE.Mesh(new THREE.BoxGeometry(frameW, h, t + 0.025), frameMat);
+    leftJamb.position.set(-len / 2 + frameW / 2, h / 2, 0);
+    const rightJamb = new THREE.Mesh(new THREE.BoxGeometry(frameW, h, t + 0.025), frameMat);
+    rightJamb.position.set(len / 2 - frameW / 2, h / 2, 0);
+    const threshold = new THREE.Mesh(new THREE.BoxGeometry(len + 0.08, 0.03, t + 0.14), sillMat);
+    threshold.position.set(0, -0.012, 0);
+    threshold.receiveShadow = true;
+    frameGroup.add(topTrack, botTrack, leftJamb, rightJamb, threshold);
+
+    function makeGlassPanel(w, ph, withHandle) {
+      const panel = new THREE.Group();
+      const topR = new THREE.Mesh(new THREE.BoxGeometry(w, stileW, 0.032), frameMat);
+      topR.position.set(0, ph / 2 - stileW / 2, 0);
+      const botR = new THREE.Mesh(new THREE.BoxGeometry(w, stileW * 1.15, 0.032), frameMat);
+      botR.position.set(0, -ph / 2 + (stileW * 1.15) / 2, 0);
+      const leftR = new THREE.Mesh(new THREE.BoxGeometry(stileW, ph, 0.032), frameMat);
+      leftR.position.set(-w / 2 + stileW / 2, 0, 0);
+      const rightR = new THREE.Mesh(new THREE.BoxGeometry(stileW, ph, 0.032), frameMat);
+      rightR.position.set(w / 2 - stileW / 2, 0, 0);
+      const glass = new THREE.Mesh(
+        new THREE.BoxGeometry(w - stileW * 1.8, ph - stileW * 2, 0.014),
+        clearGlassMat
+      );
+      panel.add(topR, botR, leftR, rightR, glass);
+
+      if (withHandle) {
+        // Sleek vertical stainless steel pull bar on both faces
+        const hx = slideDir < 0 ? w / 2 - stileW * 1.65 : -w / 2 + stileW * 1.65;
+        for (const side of [-1, 1]) {
+          const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.42, 10), handleMat);
+          bar.position.set(hx, -0.04, side * 0.036);
+          panel.add(bar);
+        }
+      }
+      return panel;
+    }
+
+    // Fixed leaf on the side toward slideDir (outer track)
+    const fixedOffset = (innerW / 2 - leafW / 2) * slideDir;
+    const fixedLeaf = makeGlassPanel(leafW, leafH, false);
+    fixedLeaf.position.set(fixedOffset, 0.024 + leafH / 2, -0.022);
+    frameGroup.add(fixedLeaf);
+
+    // Sliding leaf on the opposite side (inner track), slides cleanly over the fixed leaf
+    const closedOffset = -fixedOffset;
+    const openOffset = fixedOffset - slideDir * 0.02;
+    const slidingLeaf = makeGlassPanel(leafW, leafH, true);
+    slidingLeaf.position.set(closedOffset, 0.024 + leafH / 2, 0.022);
+    frameGroup.add(slidingLeaf);
+
+    if (isH) {
+      frameGroup.position.set(mid, wallBaseY, wall.pos);
+    } else {
+      frameGroup.position.set(wall.pos, wallBaseY, mid);
+      frameGroup.rotation.y = Math.PI / 2;
+    }
+    group.add(frameGroup);
+
+    // Add a collider ONLY for the fixed glass panel so the user naturally walks through the open sliding side!
+    const fixedStart = slideDir < 0 ? op.from : op.to - leafW;
+    const fixedEnd = slideDir < 0 ? op.from + leafW * 0.94 : op.to;
+    if (isH) {
+      colliders.push({
+        minX: fixedStart,
+        maxX: fixedEnd,
+        minZ: wall.pos - t / 2,
+        maxZ: wall.pos + t / 2,
+        id: `${meta.id}_fixed`,
+      });
+    } else {
+      colliders.push({
+        minX: wall.pos - t / 2,
+        maxX: wall.pos + t / 2,
+        minZ: fixedStart,
+        maxZ: fixedEnd,
+        id: `${meta.id}_fixed`,
+      });
+    }
+
+    // Small exterior concrete step from courtyard patio (0.045m) up to kitchen floor (0.14m)
+    const step = new THREE.Mesh(new THREE.BoxGeometry(len * 0.62, HOUSE.floorY * 0.55, 0.34), plinthMat);
+    const stepX = slideDir < 0 ? op.to - (len * 0.31) : op.from + (len * 0.31);
+    step.position.set(stepX, HOUSE.floorY * 0.275, wall.pos - t / 2 - 0.17);
+    step.receiveShadow = true;
+    step.castShadow = true;
+    group.add(step);
+
+    doors.push({
+      id: meta.id,
+      kind: 'sliding',
+      pivot: slidingLeaf,
+      worldPos: new THREE.Vector3(isH ? mid : wall.pos, wallBaseY + 1.0, isH ? wall.pos : mid),
+      closedPos: new THREE.Vector3(closedOffset, 0.024 + leafH / 2, 0.022),
+      openPos: new THREE.Vector3(openOffset, 0.024 + leafH / 2, 0.022),
+      progress: 0,
+      triggerDist: 2.25,
+    });
+  }
+
   function buildDoor(wall, op) {
+    if (op.doorMeta?.kind === 'sliding_glass') {
+      buildSlidingGlassDoor(wall, op);
+      return;
+    }
     const len = op.to - op.from;
     const h = op.head;
     const t = wall.thickness;

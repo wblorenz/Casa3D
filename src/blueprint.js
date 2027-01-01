@@ -134,7 +134,15 @@ export const WALLS = [
     thickness: HOUSE.extWallT,
     exterior: true,
     openings: [
-      { type: 'window', from: 2.40, to: 3.90, sill: 1.05, head: 2.15 },
+      // Sliding glass door connecting Cozinha directly to the courtyard garden
+      {
+        type: 'door',
+        from: 2.40,
+        to: 3.90,
+        sill: 0,
+        head: 2.18,
+        doorMeta: { id: 'door_cozinha_jardim', kind: 'sliding_glass', slideDir: -1 },
+      },
       // Wide courtyard sliding glass / terrace window for Sala
       { type: 'window', from: 4.55, to: 6.55, sill: 0.35, head: 2.18, sliding: true },
     ],

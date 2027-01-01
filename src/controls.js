@@ -340,19 +340,26 @@ export function createNavigationController({ camera, domElement, colliders, door
       }
     }
 
-    // Update hinged doors smoothly (proximity auto-open in walk mode, or manual override)
+    // Update hinged & sliding glass doors smoothly (proximity auto-open in walk mode, or manual override)
     const refPos = mode === 'walk' ? walkPos : orbit.target;
     for (const d of doors) {
+      const triggerDist = d.triggerDist ?? 1.85;
+      let targetProgress = 0;
       if (doorsMode === 'open') {
-        d.targetAngle = d.openAngle;
+        targetProgress = 1;
       } else if (doorsMode === 'closed') {
-        d.targetAngle = d.closedAngle;
+        targetProgress = 0;
       } else {
         const dist = mode === 'walk' ? d.worldPos.distanceTo(refPos) : 99;
-        d.targetAngle = dist < 1.85 ? d.openAngle : d.closedAngle;
+        targetProgress = dist < triggerDist ? 1 : 0;
       }
-      d.currentAngle = THREE.MathUtils.lerp(d.currentAngle, d.targetAngle, Math.min(1, clampedDt * 6.5));
-      d.pivot.rotation.y = d.currentAngle;
+      d.progress = THREE.MathUtils.lerp(d.progress ?? 0, targetProgress, Math.min(1, clampedDt * 6.5));
+      if (d.kind === 'sliding') {
+        d.pivot.position.lerpVectors(d.closedPos, d.openPos, d.progress);
+      } else {
+        d.currentAngle = THREE.MathUtils.lerp(d.closedAngle, d.openAngle, d.progress);
+        d.pivot.rotation.y = d.currentAngle;
+      }
     }
   }
 
