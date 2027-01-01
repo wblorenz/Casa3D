@@ -156,8 +156,10 @@ export function createSolarSystem(scene) {
 
   /**
    * Computes solar elevation & azimuth for hour ∈ [0, 24] at latitude -23.5° (Southern Hemisphere, Equinox/Spring)
+   * When pbrMode is active, lowers shadowless fill lights to compensate for the PMREM environment map
+   * and boosts direct sun contrast so cast shadows stay crisp and pronounced.
    */
-  function updateSolarTime(hourFloat) {
+  function updateSolarTime(hourFloat, pbrMode = true) {
     const h = ((hourFloat % 24) + 24) % 24;
     // Hour angle: -90° at 06:00 (East), 0° at 12:00 (North meridian), +90° at 18:00 (West)
     const hourAngle = ((h - 12.0) / 12.0) * Math.PI;
@@ -235,7 +237,9 @@ export function createSolarSystem(scene) {
       sunLight.position.copy(sceneCenter).addScaledVector(clampedDir, lightDist);
       sunLight.color.copy(cSunGolden).lerp(cSunNoon, dayFactor);
       const sunStrength = THREE.MathUtils.smoothstep(altDeg, -2, 16);
-      sunLight.intensity = 0.35 + sunStrength * 2.55;
+      sunLight.intensity = pbrMode
+        ? 0.40 + sunStrength * 3.15
+        : 0.35 + sunStrength * 2.55;
       sunDiscMat.color.copy(cSunGolden).lerp(new THREE.Color(0xfffbe6), dayFactor);
     } else {
       const mDir = moonDir.clone();
@@ -243,18 +247,23 @@ export function createSolarSystem(scene) {
       mDir.normalize();
       sunLight.position.copy(sceneCenter).addScaledVector(mDir, lightDist);
       sunLight.color.copy(cMoon);
-      sunLight.intensity = 0.42;
+      sunLight.intensity = pbrMode ? 0.46 : 0.42;
     }
 
-    // Hemisphere & Ambient bounce fill
+    // Hemisphere & Ambient bounce fill (balanced in PBR mode so PMREM doesn't wash out shadows)
     hemiLight.color.copy(horizon).lerp(new THREE.Color(0xffffff), 0.25);
     hemiLight.groundColor.setRGB(
       0.10 + dayFactor * 0.28,
       0.11 + dayFactor * 0.28,
       0.12 + dayFactor * 0.18
     );
-    hemiLight.intensity = 0.28 + dayFactor * 0.72 + goldenFactor * 0.18;
-    ambientLight.intensity = 0.16 + dayFactor * 0.16;
+    if (pbrMode) {
+      hemiLight.intensity = 0.16 + dayFactor * 0.34 + goldenFactor * 0.10;
+      ambientLight.intensity = 0.07 + dayFactor * 0.05;
+    } else {
+      hemiLight.intensity = 0.28 + dayFactor * 0.72 + goldenFactor * 0.18;
+      ambientLight.intensity = 0.16 + dayFactor * 0.16;
+    }
 
     // Human-readable Portuguese time-of-day label
     let periodLabel = 'Noite';

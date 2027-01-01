@@ -29,7 +29,7 @@ container.appendChild(renderer.domElement);
 // Lightweight procedural sky/studio PMREM reflection map (glass, cars, stainless steel, porcelain)
 const pbrEnvMap = createArchitecturalEnvMap(renderer);
 scene.environment = pbrEnvMap;
-scene.environmentIntensity = 0.55;
+scene.environmentIntensity = 0.32;
 
 // =========================================================================
 // 2. Build Architectural World
@@ -226,6 +226,9 @@ function setGraphicsMode(nextMode) {
     btnToggleGraphics.classList.toggle('active', isPbr);
     btnToggleGraphics.textContent = isPbr ? 'Gráficos: PBR (Novo)' : 'Gráficos: Clássico';
   }
+  if (typeof applySolarHour === 'function') {
+    applySolarHour(solarHour);
+  }
 }
 
 if (btnToggleGraphics) {
@@ -297,7 +300,8 @@ function applySolarHour(hour) {
   solarHour = ((hour % 24) + 24) % 24;
   solarSlider.value = solarHour.toFixed(2);
 
-  const state = solar.updateSolarTime(solarHour);
+  const isPbr = graphicsMode === 'pbr';
+  const state = solar.updateSolarTime(solarHour, isPbr);
   solarTimeDisplay.textContent = formatHour(solarHour);
   solarPeriodDisplay.textContent = state.periodLabel;
   solarAnglesDisplay.textContent = `Elevação: ${Math.round(state.elevationDeg)}° · Azimute: ${Math.round(state.azimuthDeg)}°`;
@@ -312,8 +316,8 @@ function applySolarHour(hour) {
 
   // Smoothly drive interior & exterior architectural lights and environment reflections at dusk/night
   const nf = state.nightFactor;
-  if (graphicsMode === 'pbr') {
-    scene.environmentIntensity = 0.14 + (1 - nf) * 0.44;
+  if (isPbr) {
+    scene.environmentIntensity = 0.08 + (1 - nf) * 0.24;
   }
   for (const item of allInteriorLights) {
     // Keep subtle warm fill inside even during cloudy/late afternoon, full warm glow at night
